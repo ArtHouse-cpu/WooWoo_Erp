@@ -10,6 +10,8 @@ import {
 import {sendMembershipPurchaseWhatsApp, sendMembershipChangeWhatsApp, sendAccountCreatedWhatsApp} from './whatsapp.service.js';
 import {validateMembershipCoupon} from './coupon.service.js';
 import Coupon from '../../../models/coupon.model.js';
+import Membership from '../../../models/membership.model.js';
+import Subscription from '../../../models/subscription.model.js';
 import PaymentOrder from '../models/paymentOrder.model.js';
 import {getMembershipOrderAmount} from '../constants/membershipPlans.js';
 import {
@@ -163,6 +165,116 @@ const ensureCustomerId = async customer => {
   return customer;
 };
 
+export const enrichCustomerProfile = async customerSafe => {
+  if (!customerSafe) return customerSafe;
+
+  // 1. If membershipPlanId is present (ObjectId or string), look up the Membership plan
+  if (customerSafe.membershipPlanId) {
+    try {
+      const plan = await Membership.findById(customerSafe.membershipPlanId)
+        .select('planId displayName pricing status')
+        .lean();
+      if (plan) {
+        customerSafe.membershipPlan = {
+          _id: plan._id,
+          id: plan.planId,
+          planId: plan.planId,
+          name: plan.displayName,
+          displayName: plan.displayName,
+          title: plan.displayName,
+        };
+        customerSafe.membershipPlanName = plan.displayName;
+        customerSafe.membershipName = plan.displayName;
+        const curType = String(customerSafe.membershipType || '').trim().toLowerCase();
+        if (!curType || curType === 'none' || curType === 'null' || curType === 'undefined') {
+          customerSafe.membershipType = plan.planId;
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  // 2. Also check if customer has active subscriptions by phone or customerId
+  try {
+    const rawMobile = customerSafe.mobile ? String(customerSafe.mobile).replace(/\D/g, '').slice(-10) : '';
+    const phoneQueries = rawMobile
+      ? [
+          {customerPhone: customerSafe.mobile},
+          {customerPhone: rawMobile},
+          {customerPhone: `+91${rawMobile}`},
+          {customerPhone: `91${rawMobile}`},
+          {customerPhone: `0${rawMobile}`},
+        ]
+      : [];
+
+    const subs = await Subscription.find({
+      $or: [
+        customerSafe._id ? {customerId: customerSafe._id} : null,
+        ...phoneQueries,
+      ].filter(Boolean),
+      status: {$nin: ['cancelled', 'expired']},
+    })
+      .sort({createdAt: -1})
+      .select('membershipType membershipPlanId membershipId planId status repeatType endDate')
+      .lean();
+
+    if (subs && subs.length > 0) {
+      const activeSub = subs[0];
+      customerSafe.activeSubscription = activeSub;
+      const subType = String(activeSub.membershipType || activeSub.planId || '').trim().toLowerCase();
+      if (subType && subType !== 'none') {
+        customerSafe.activeMembership = {
+          type: subType,
+          planId: subType,
+          name: subType,
+        };
+        const curType = String(customerSafe.membershipType || '').trim().toLowerCase();
+        if (!curType || curType === 'none') {
+          customerSafe.membershipType = subType;
+        }
+      }
+      const planLookupId = activeSub.membershipPlanId || activeSub.membershipId;
+      if (planLookupId && !customerSafe.membershipPlan) {
+        try {
+          const plan = await Membership.findById(planLookupId)
+            .select('planId displayName pricing status')
+            .lean();
+          if (plan) {
+            customerSafe.membershipPlan = {
+              _id: plan._id,
+              id: plan.planId,
+              planId: plan.planId,
+              name: plan.displayName,
+              displayName: plan.displayName,
+              title: plan.displayName,
+            };
+            customerSafe.membershipPlanName = plan.displayName;
+            customerSafe.membershipName = plan.displayName;
+            const curType = String(customerSafe.membershipType || '').trim().toLowerCase();
+            if (!curType || curType === 'none') {
+              customerSafe.membershipType = plan.planId;
+            }
+          }
+        } catch {
+          // ignore
+        }
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  // 3. Attach membership expiry info
+  try {
+    await attachMembershipExpiry([customerSafe]);
+  } catch {
+    // ignore
+  }
+
+  return customerSafe;
+};
+
 const issueSession = async (res, customer, meta = {}) => {
   await ensureCustomerId(customer);
   customer.lastLogin = new Date();
@@ -173,8 +285,11 @@ const issueSession = async (res, customer, meta = {}) => {
   const {raw: refreshToken} = await createRefreshToken(customer, meta);
   setAuthCookies(res, {accessToken, refreshToken});
 
+  const safe = customer.toSafeObject();
+  await enrichCustomerProfile(safe);
+
   return {
-    customer: customer.toSafeObject(),
+    customer: safe,
     token: accessToken,
     refreshToken,
   };
@@ -598,8 +713,11 @@ export const refreshCustomerSession = async (res, rawRefreshToken, meta = {}) =>
     refreshToken: rotated.raw,
   });
 
+  const safe = customer.toSafeObject();
+  await enrichCustomerProfile(safe);
+
   return {
-    customer: customer.toSafeObject(),
+    customer: safe,
     token: accessToken,
     refreshToken: rotated.raw,
   };
@@ -619,7 +737,7 @@ export const getCustomerProfile = async customerId => {
     throw error;
   }
   const safe = customer.toSafeObject();
-  await attachMembershipExpiry([safe]);
+  await enrichCustomerProfile(safe);
   return safe;
 };
 
@@ -682,7 +800,7 @@ export const updateCustomerProfile = async (customerId, payload) => {
   }
 
   const safe = customer.toSafeObject();
-  await attachMembershipExpiry([safe]);
+  await enrichCustomerProfile(safe);
   return safe;
 };
 
@@ -720,6 +838,7 @@ const MEMBERSHIP_META = {
   junior: {label: 'Junior Membership', validity: 'Till School Life'},
   premium: {label: 'Premium Membership', validity: 'Yearly'},
   pro: {label: 'Pro Membership', validity: 'Yearly'},
+  elite: {label: 'Elite Membership', validity: 'Yearly'},
 };
 
 /**

@@ -622,6 +622,7 @@ export const MENU_PERMISSION_MAP: Record<string, Permission | Permission[]> = {
   "/set-offers": PERMISSIONS.COUPON_READ,
   "/buy-one-get-one": PERMISSIONS.FOOD_READ,
   "/announcements": PERMISSIONS.ANNOUNCEMENT_READ,
+  "/notify": PERMISSIONS.ANNOUNCEMENT_READ,
   "/affiliate-program": PERMISSIONS.AFFILIATE_READ,
   "/staffCommission": PERMISSIONS.STAFF_COMMISSION_READ,
   "/exhibitiontable": PERMISSIONS.EXHIBITION_READ,

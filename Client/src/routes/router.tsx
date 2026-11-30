@@ -59,6 +59,7 @@ import CreateSpacesScreen from "@/features/catalogue/pages/CreateSpacesScreen";
 import CreateFoodScreen from "@/features/catalogue/pages/CreateFoodScreen";
 import { FoodBill } from "@/features/foodbill";
 import AnnouncementScreen from "@/features/announcement/announcementScreen";
+import NotifyScreen from "@/features/notify/NotifyScreen";
 import ExpenseScreen from "@/features/expenses/ExpenseScreen";
 import StaffCommissionScreen from "@/features/commission/StaffCommissionScreen";
 import SpaceBooking from "@/features/spacebook/SpaceBooking";
@@ -164,6 +165,7 @@ export const router = createBrowserRouter([
           { path: "foods", element: <CreateFoodScreen /> },
           { path: "foodBill", element: <FoodBill /> },
           { path: "announcements", element: <AnnouncementScreen /> },
+          { path: "notify", element: <NotifyScreen /> },
           { path: "expenses", element: <ExpenseScreen /> },
           { path: "staffCommission", element: <StaffCommissionScreen /> },
           { path: "spaceBooking", element: <SpaceBooking /> },

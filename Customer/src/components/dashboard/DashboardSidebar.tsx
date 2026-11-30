@@ -19,20 +19,117 @@ export function DashboardSidebar({mode = 'fixed', open = true, onClose, onProgra
   const navigate = useNavigate();
   const customer = useAuthStore(s => s.customer);
   const logout = useAuthStore(s => s.logout);
-  const membershipType = String(
-    customer?.membershipType ||
-      (customer as any)?.membership ||
-      (customer as any)?.membershipPlan?.id ||
-      (customer as any)?.membershipPlan?.name ||
-      '',
-  )
-    .trim()
-    .toLowerCase();
-  const isPremiumOrElite =
-    membershipType === 'premium' ||
-    membershipType === 'elite' ||
-    membershipType.startsWith('premium') ||
-    membershipType.startsWith('elite');
+  const [plans, setPlans] = useState<Array<{id: string; planId?: string; _id?: string; title?: string}>>([]);
+
+  // Check if customer is already a Premium or Elite member across all possible fields and plans
+  const isPremiumOrElite = (() => {
+    if (!customer) return false;
+
+    const valuesToCheck: any[] = [
+      customer.membershipType,
+      (customer as any).membership,
+      (customer as any).membershipTier,
+      (customer as any).membershipName,
+      (customer as any).membershipPlanName,
+      (customer as any).membershipTitle,
+      (customer as any).plan,
+      (customer as any).planId,
+      (customer as any).planName,
+      (customer as any).tier,
+      // Nested plan objects
+      (customer as any).membershipPlan?.id,
+      (customer as any).membershipPlan?.planId,
+      (customer as any).membershipPlan?.name,
+      (customer as any).membershipPlan?.title,
+      (customer as any).membershipPlan?.displayName,
+      // Populated membershipPlanId
+      (customer as any).membershipPlanId?.planId,
+      (customer as any).membershipPlanId?.id,
+      (customer as any).membershipPlanId?.name,
+      (customer as any).membershipPlanId?.displayName,
+      (customer as any).membershipPlanId?.title,
+      // Subscriptions & active memberships
+      (customer as any).activeMembership?.type,
+      (customer as any).activeMembership?.planId,
+      (customer as any).activeMembership?.name,
+      (customer as any).activeSubscription?.membershipType,
+      (customer as any).activeSubscription?.planId,
+      (customer as any).subscription?.membershipType,
+      (customer as any).subscription?.planId,
+    ];
+
+    const hasDirectMatch = valuesToCheck.some(val => {
+      if (!val || typeof val !== 'string') return false;
+      const lower = val.trim().toLowerCase();
+      if (lower === 'none' || lower === 'null' || lower === 'undefined') return false;
+      return (
+        lower === 'premium' ||
+        lower === 'elite' ||
+        lower.startsWith('premium') ||
+        lower.startsWith('elite') ||
+        lower.includes('premium') ||
+        lower.includes('elite')
+      );
+    });
+
+    if (hasDirectMatch) return true;
+
+    // Check customer.membershipPlanId against fetched plans
+    const rawCustomerPlanId = String(
+      typeof (customer as any).membershipPlanId === 'string'
+        ? (customer as any).membershipPlanId
+        : (customer as any).membershipPlanId?._id || (customer as any).membershipPlanId?.id || ''
+    ).trim();
+
+    if (rawCustomerPlanId && plans.length > 0) {
+      const matched = plans.find(
+        p =>
+          (p._id && String(p._id) === rawCustomerPlanId) ||
+          (p.id && String(p.id).toLowerCase() === rawCustomerPlanId.toLowerCase()) ||
+          (p.planId && String(p.planId).toLowerCase() === rawCustomerPlanId.toLowerCase())
+      );
+      if (matched) {
+        const blob = `${matched.id || ''} ${matched.planId || ''} ${matched.title || ''}`.toLowerCase();
+        if (blob.includes('premium') || blob.includes('elite')) return true;
+      }
+    }
+
+    // Check customer.membershipType against fetched plans
+    const curType = String(customer.membershipType || '').trim().toLowerCase();
+    if (curType && curType !== 'none' && plans.length > 0) {
+      const matched = plans.find(
+        p =>
+          (p.id && String(p.id).toLowerCase() === curType) ||
+          (p.planId && String(p.planId).toLowerCase() === curType)
+      );
+      if (matched) {
+        const blob = `${matched.id || ''} ${matched.planId || ''} ${matched.title || ''}`.toLowerCase();
+        if (blob.includes('premium') || blob.includes('elite')) return true;
+      }
+    }
+
+    // Check activeSubscription membershipPlanId against fetched plans
+    const subPlanId = String(
+      (customer as any).activeSubscription?.membershipPlanId ||
+        (customer as any).activeSubscription?.membershipId ||
+        (customer as any).subscription?.membershipPlanId ||
+        ''
+    ).trim();
+    if (subPlanId && plans.length > 0) {
+      const matched = plans.find(
+        p =>
+          (p._id && String(p._id) === subPlanId) ||
+          (p.id && String(p.id).toLowerCase() === subPlanId.toLowerCase()) ||
+          (p.planId && String(p.planId).toLowerCase() === subPlanId.toLowerCase())
+      );
+      if (matched) {
+        const blob = `${matched.id || ''} ${matched.planId || ''} ${matched.title || ''}`.toLowerCase();
+        if (blob.includes('premium') || blob.includes('elite')) return true;
+      }
+    }
+
+    return false;
+  })();
   const storeBalance = Number(customer?.walletBalance ?? customer?.walletAmount ?? 0);
   const [liveBalance, setLiveBalance] = useState<number | null>(null);
 
@@ -49,6 +146,7 @@ export function DashboardSidebar({mode = 'fixed', open = true, onClose, onProgra
 
   useEffect(() => {
     let active = true;
+
     authApi
       .getWalletDashboard()
       .then(res => {
@@ -58,6 +156,25 @@ export function DashboardSidebar({mode = 'fixed', open = true, onClose, onProgra
         }
       })
       .catch(() => {});
+
+    authApi
+      .getMembershipPlans()
+      .then(res => {
+        if (active && Array.isArray(res.data?.data)) {
+          setPlans(res.data.data as any[]);
+        }
+      })
+      .catch(() => {});
+
+    authApi
+      .me()
+      .then(res => {
+        if (active && res.data?.data) {
+          useAuthStore.getState().setCustomer(res.data.data);
+        }
+      })
+      .catch(() => {});
+
     return () => {
       active = false;
     };

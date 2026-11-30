@@ -21,7 +21,7 @@ export interface Customer {
   walletAmount?: number;
   rewardPoints?: number;
   loginType?: string;
-  membershipType?: 'none' | 'pro' | 'premium' | 'special' | 'junior' | 'general';
+  membershipType?: 'none' | 'pro' | 'premium' | 'special' | 'junior' | 'general' | 'elite';
   membershipEndDate?: string | null;
   membershipExpired?: boolean;
   profileSetupCompleted?: boolean;

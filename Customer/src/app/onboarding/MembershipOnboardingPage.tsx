@@ -47,14 +47,46 @@ import {
 import type { ActivityInsights } from "../../types/auth";
 
 function ownsMembershipPlan(
-  membershipType: string | undefined,
-  planId: string,
+  customerOrType: any,
+  planOrPlanId: any,
 ) {
-  const current = String(membershipType || "").trim().toLowerCase();
-  if (!current || current === "none" || current === "guest" || current === "new") {
-    return false;
+  if (!customerOrType || !planOrPlanId) return false;
+
+  const currentType = typeof customerOrType === 'string'
+    ? customerOrType.trim().toLowerCase()
+    : String(
+        customerOrType.membershipType ||
+          customerOrType.membership ||
+          customerOrType.membershipPlan?.id ||
+          customerOrType.membershipPlan?.planId ||
+          customerOrType.activeMembership?.type ||
+          ""
+      ).trim().toLowerCase();
+
+  const planId = typeof planOrPlanId === 'string'
+    ? planOrPlanId.trim().toLowerCase()
+    : String(planOrPlanId.id || planOrPlanId.planId || "").trim().toLowerCase();
+
+  if (currentType && currentType !== "none" && currentType !== "guest" && currentType !== "new") {
+    if (currentType === planId) return true;
   }
-  return current === String(planId || "").trim().toLowerCase();
+
+  if (typeof customerOrType === 'object') {
+    const rawCustomerPlanId = String(
+      typeof customerOrType.membershipPlanId === "string"
+        ? customerOrType.membershipPlanId
+        : customerOrType.membershipPlanId?._id || customerOrType.membershipPlanId?.id || ""
+    ).trim();
+
+    if (rawCustomerPlanId) {
+      if (typeof planOrPlanId === 'object' && planOrPlanId._id && String(planOrPlanId._id) === rawCustomerPlanId) {
+        return true;
+      }
+      if (planId && planId === rawCustomerPlanId.toLowerCase()) return true;
+    }
+  }
+
+  return false;
 }
 
 function MembershipCard({
@@ -700,7 +732,7 @@ export default function MembershipOnboardingPage() {
     if (result.isConfirmed) await finishOnboarding("none");
   };
 
-  const selectedOwned = ownsMembershipPlan(customer?.membershipType, selectedPlan.id);
+  const selectedOwned = ownsMembershipPlan(customer, selectedPlan);
 
   const onContinue = () => {
     if (selectedOwned) {
@@ -891,10 +923,10 @@ export default function MembershipOnboardingPage() {
                       key={plan.id}
                       plan={plan}
                       selected={selected === plan.id}
-                      owned={ownsMembershipPlan(customer?.membershipType, plan.id)}
+                      owned={ownsMembershipPlan(customer, plan)}
                       onSelect={() => {
                         setSelected(plan.id);
-                        if (ownsMembershipPlan(customer?.membershipType, plan.id)) {
+                        if (ownsMembershipPlan(customer, plan)) {
                           setBenefitsOpen(true);
                         }
                       }}
