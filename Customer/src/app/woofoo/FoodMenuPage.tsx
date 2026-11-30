@@ -236,6 +236,7 @@ export default function FoodMenuPage() {
               <FoodItemCard
                 key={item.id}
                 item={item}
+                onBookClick={() => handleOpenBooking(item.name)}
               />
             ))}
           </div>
@@ -279,7 +280,13 @@ export default function FoodMenuPage() {
 }
 
 /** Individual Food Item Card */
-function FoodItemCard({item}: {item: FoodMenuItem}) {
+function FoodItemCard({
+  item,
+  onBookClick,
+}: {
+  item: FoodMenuItem;
+  onBookClick: () => void;
+}) {
   return (
     <motion.article
       initial={{opacity: 0, y: 10}}
