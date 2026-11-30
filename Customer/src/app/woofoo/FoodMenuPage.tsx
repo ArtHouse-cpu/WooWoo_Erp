@@ -280,22 +280,20 @@ export default function FoodMenuPage() {
 }
 
 /** Individual Food Item Card */
-function FoodItemCard({item, onBookClick}: {item: FoodMenuItem; onBookClick: () => void}) {
+function FoodItemCard({
+  item,
+  onBookClick,
+}: {
+  item: FoodMenuItem;
+  onBookClick: () => void;
+}) {
+  const bookThisItem = () => onBookClick();
   return (
     <motion.article
       initial={{opacity: 0, y: 10}}
       animate={{opacity: 1, y: 0}}
       transition={{duration: 0.2}}
-      onClick={onBookClick}
-      onKeyDown={event => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          onBookClick();
-        }
-      }}
-      role="button"
-      tabIndex={0}
-      className="group flex cursor-pointer flex-col justify-between overflow-hidden rounded-[18px] sm:rounded-[22px] border border-black/[0.06] bg-white shadow-[0_4px_16px_rgba(0,0,0,0.02)] hover:shadow-[0_8px_24px_rgba(234,88,12,0.12)] hover:-translate-y-1 transition-all duration-200"
+      className="group flex flex-col justify-between overflow-hidden rounded-[18px] sm:rounded-[22px] border border-black/[0.06] bg-white shadow-[0_4px_16px_rgba(0,0,0,0.02)] hover:shadow-[0_8px_24px_rgba(234,88,12,0.12)] hover:-translate-y-1 transition-all duration-200"
     >
       <div>
         {/* Food Image Container with consistent dimensions */}
@@ -330,10 +328,7 @@ function FoodItemCard({item, onBookClick}: {item: FoodMenuItem; onBookClick: () 
             </p>
             <button
               type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onBookClick();
-              }}
+              onClick={bookThisItem}
               className="ml-1 py-1 px-2.5 rounded-lg bg-[#FFF0EB] text-[#EA580C] text-[11px] font-bold hover:bg-[#EA580C] hover:text-white transition cursor-pointer shrink-0"
             >
               Book
