@@ -22,8 +22,6 @@ import {
   ShoppingCart,
   Utensils,
   Coins,
-  SlidersHorizontal,
-  Edit3,
   RotateCcw,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -278,7 +276,6 @@ export function HapPublicView({
 
   // Earning Calculator Modal State
   const [showCalculatorModal, setShowCalculatorModal] = useState<boolean>(false);
-  const [calcInputMode, setCalcInputMode] = useState<"presets" | "custom">("presets");
   const [calcSignups, setCalcSignups] = useState<number>(25);
   const [calcMembership, setCalcMembership] = useState<number>(50000);
   const [calcSupplies, setCalcSupplies] = useState<number>(100000);
@@ -765,7 +762,7 @@ export function HapPublicView({
             {/* Title & Subtitle (Just below the inner icon) */}
             <div className="z-10 w-full mt-1 sm:mt-1.5">
               <h5 className="text-[11.5px] sm:text-[13px] font-black text-[#0F172A] tracking-tight leading-tight mb-0.5 truncate w-full">
-                1. Promote &amp; Refer
+                1. Unique Link & Code
               </h5>
               <p className="text-[9px] sm:text-[10px] font-semibold text-[#64748B] leading-tight text-center">
                 Share your unique link.
@@ -835,7 +832,7 @@ export function HapPublicView({
             {/* Title & Subtitle (Just below the inner icon) */}
             <div className="z-10 w-full mt-1 sm:mt-1.5">
               <h5 className="text-[11.5px] sm:text-[13px] font-black text-[#0F172A] tracking-tight leading-tight mb-0.5 truncate w-full">
-                2. Earn
+                2. Earn & Activities
               </h5>
               <p className="text-[9px] sm:text-[10px] font-semibold text-[#64748B] leading-tight text-center">
                 Get commission on referrals.
@@ -1108,43 +1105,19 @@ export function HapPublicView({
                 </button>
               </div>
 
-              {/* Mode Switcher: Presets vs Direct Input */}
-              <div className="mt-4 flex items-center justify-between gap-2">
-                <div className="flex-1 flex items-center p-0.5 rounded-xl bg-slate-100 border border-slate-200/80">
-                  <button
-                    type="button"
-                    onClick={() => setCalcInputMode("presets")}
-                    className={`flex-1 py-1.5 px-3 rounded-lg text-[12px] font-black transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                      calcInputMode === "presets"
-                        ? "bg-white text-slate-900 shadow-2xs border border-slate-200/50"
-                        : "text-slate-500 hover:text-slate-800"
-                    }`}
-                  >
-                    <SlidersHorizontal className="h-3.5 w-3.5" />
-                    <span>Quick Presets</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCalcInputMode("custom")}
-                    className={`flex-1 py-1.5 px-3 rounded-lg text-[12px] font-black transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                      calcInputMode === "custom"
-                        ? "bg-white text-[#7C3AED] shadow-2xs border border-purple-200/50"
-                        : "text-slate-500 hover:text-slate-800"
-                    }`}
-                  >
-                    <Edit3 className="h-3.5 w-3.5" />
-                    <span>Type Custom Value</span>
-                  </button>
-                </div>
-
+              {/* Reset Action */}
+              <div className="mt-3.5 flex items-center justify-between pb-0.5">
+                <span className="text-[12px] sm:text-[12.5px] font-bold text-slate-500">
+                  Enter custom monthly volume:
+                </span>
                 <button
                   type="button"
                   onClick={resetCalculator}
                   title="Reset to default values"
-                  className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 transition flex items-center gap-1 text-[11px] font-bold shrink-0 cursor-pointer border border-slate-200/80"
+                  className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5 text-[11.5px] sm:text-[12px] font-bold shrink-0 cursor-pointer border border-slate-200/80 active:scale-95"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Reset</span>
+                  <span>Reset</span>
                 </button>
               </div>
 
@@ -1166,46 +1139,17 @@ export function HapPublicView({
                     </div>
                   </div>
 
-                  {calcInputMode === "presets" ? (
-                    <div className="relative">
-                      <select
-                        value={[10, 25, 50, 100, 250, 500, 1000].includes(calcSignups) ? calcSignups : "custom"}
-                        onChange={(e) => {
-                          if (e.target.value === "custom_mode") {
-                            setCalcInputMode("custom");
-                          } else {
-                            setCalcSignups(Number(e.target.value));
-                          }
-                        }}
-                        className="appearance-none cursor-pointer rounded-2xl border border-slate-300 bg-white px-4 py-2 pr-9 font-bold text-[14px] text-slate-800 shadow-2xs hover:border-purple-300 focus:outline-none focus:ring-2 focus:ring-purple-200 transition min-w-[130px] text-left"
-                      >
-                        <option value={10}>10</option>
-                        <option value={25}>25</option>
-                        <option value={50}>50</option>
-                        <option value={100}>100</option>
-                        <option value={250}>250</option>
-                        <option value={500}>500</option>
-                        <option value={1000}>1,000</option>
-                        {![10, 25, 50, 100, 250, 500, 1000].includes(calcSignups) && (
-                          <option value="custom">Custom: {calcSignups}</option>
-                        )}
-                        <option value="custom_mode">✏️ Type custom...</option>
-                      </select>
-                      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-700 stroke-[2.5]" />
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-1.5">
-                      <input
-                        type="number"
-                        min={0}
-                        value={calcSignups === 0 ? "" : calcSignups}
-                        onChange={(e) => setCalcSignups(Math.max(0, Number(e.target.value) || 0))}
-                        placeholder="0"
-                        className="w-24 sm:w-28 text-right font-black text-[14px] text-slate-900 bg-white border border-slate-300 rounded-2xl px-3.5 py-2 focus:border-[#7C3AED] focus:ring-2 focus:ring-purple-200 outline-none shadow-2xs"
-                      />
-                      <span className="text-[11.5px] font-extrabold text-slate-500">signups</span>
-                    </div>
-                  )}
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      min={0}
+                      value={calcSignups === 0 ? "" : calcSignups}
+                      onChange={(e) => setCalcSignups(Math.max(0, Number(e.target.value) || 0))}
+                      placeholder="0"
+                      className="w-24 sm:w-28 text-right font-black text-[14px] text-slate-900 bg-white border border-slate-300 rounded-2xl px-3.5 py-2 focus:border-[#7C3AED] focus:ring-2 focus:ring-purple-200 outline-none shadow-2xs"
+                    />
+                    <span className="text-[11.5px] font-extrabold text-slate-500">signups</span>
+                  </div>
                 </div>
 
                 {/* 2. Membership */}
@@ -1224,46 +1168,18 @@ export function HapPublicView({
                     </div>
                   </div>
 
-                  {calcInputMode === "presets" ? (
-                    <div className="relative">
-                      <select
-                        value={[10000, 25000, 50000, 100000, 200000, 500000].includes(calcMembership) ? calcMembership : "custom"}
-                        onChange={(e) => {
-                          if (e.target.value === "custom_mode") {
-                            setCalcInputMode("custom");
-                          } else {
-                            setCalcMembership(Number(e.target.value));
-                          }
-                        }}
-                        className="appearance-none cursor-pointer rounded-2xl border border-slate-300 bg-white px-4 py-2 pr-9 font-bold text-[14px] text-slate-800 shadow-2xs hover:border-purple-300 focus:outline-none focus:ring-2 focus:ring-purple-200 transition min-w-[130px] text-left"
-                      >
-                        <option value={10000}>₹10,000</option>
-                        <option value={25000}>₹25,000</option>
-                        <option value={50000}>₹50,000</option>
-                        <option value={100000}>₹1,00,000</option>
-                        <option value={200000}>₹2,00,000</option>
-                        <option value={500000}>₹5,00,000</option>
-                        {![10000, 25000, 50000, 100000, 200000, 500000].includes(calcMembership) && (
-                          <option value="custom">Custom: ₹{calcMembership.toLocaleString("en-IN")}</option>
-                        )}
-                        <option value="custom_mode">✏️ Type custom...</option>
-                      </select>
-                      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-700 stroke-[2.5]" />
-                    </div>
-                  ) : (
-                    <div className="flex items-center bg-white border border-slate-300 rounded-2xl px-3.5 py-2 focus-within:border-[#7C3AED] focus-within:ring-2 focus-within:ring-purple-200 shadow-2xs">
-                      <span className="text-slate-400 font-black text-[13.5px] mr-1">₹</span>
-                      <input
-                        type="number"
-                        min={0}
-                        step={1000}
-                        value={calcMembership === 0 ? "" : calcMembership}
-                        onChange={(e) => setCalcMembership(Math.max(0, Number(e.target.value) || 0))}
-                        placeholder="0"
-                        className="w-24 sm:w-28 text-right font-black text-[14px] text-slate-900 bg-transparent outline-none"
-                      />
-                    </div>
-                  )}
+                  <div className="flex items-center bg-white border border-slate-300 rounded-2xl px-3.5 py-2 focus-within:border-[#7C3AED] focus-within:ring-2 focus-within:ring-purple-200 shadow-2xs">
+                    <span className="text-slate-400 font-black text-[13.5px] mr-1">₹</span>
+                    <input
+                      type="number"
+                      min={0}
+                      step={1000}
+                      value={calcMembership === 0 ? "" : calcMembership}
+                      onChange={(e) => setCalcMembership(Math.max(0, Number(e.target.value) || 0))}
+                      placeholder="0"
+                      className="w-24 sm:w-28 text-right font-black text-[14px] text-slate-900 bg-transparent outline-none"
+                    />
+                  </div>
                 </div>
 
                 {/* 3. Supplies */}
@@ -1282,45 +1198,18 @@ export function HapPublicView({
                     </div>
                   </div>
 
-                  {calcInputMode === "presets" ? (
-                    <div className="relative">
-                      <select
-                        value={[25000, 50000, 100000, 200000, 500000].includes(calcSupplies) ? calcSupplies : "custom"}
-                        onChange={(e) => {
-                          if (e.target.value === "custom_mode") {
-                            setCalcInputMode("custom");
-                          } else {
-                            setCalcSupplies(Number(e.target.value));
-                          }
-                        }}
-                        className="appearance-none cursor-pointer rounded-2xl border border-slate-300 bg-white px-4 py-2 pr-9 font-bold text-[14px] text-slate-800 shadow-2xs hover:border-purple-300 focus:outline-none focus:ring-2 focus:ring-purple-200 transition min-w-[130px] text-left"
-                      >
-                        <option value={25000}>₹25,000</option>
-                        <option value={50000}>₹50,000</option>
-                        <option value={100000}>₹1,00,000</option>
-                        <option value={200000}>₹2,00,000</option>
-                        <option value={500000}>₹5,00,000</option>
-                        {![25000, 50000, 100000, 200000, 500000].includes(calcSupplies) && (
-                          <option value="custom">Custom: ₹{calcSupplies.toLocaleString("en-IN")}</option>
-                        )}
-                        <option value="custom_mode">✏️ Type custom...</option>
-                      </select>
-                      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-700 stroke-[2.5]" />
-                    </div>
-                  ) : (
-                    <div className="flex items-center bg-white border border-slate-300 rounded-2xl px-3.5 py-2 focus-within:border-[#7C3AED] focus-within:ring-2 focus-within:ring-purple-200 shadow-2xs">
-                      <span className="text-slate-400 font-black text-[13.5px] mr-1">₹</span>
-                      <input
-                        type="number"
-                        min={0}
-                        step={1000}
-                        value={calcSupplies === 0 ? "" : calcSupplies}
-                        onChange={(e) => setCalcSupplies(Math.max(0, Number(e.target.value) || 0))}
-                        placeholder="0"
-                        className="w-24 sm:w-28 text-right font-black text-[14px] text-slate-900 bg-transparent outline-none"
-                      />
-                    </div>
-                  )}
+                  <div className="flex items-center bg-white border border-slate-300 rounded-2xl px-3.5 py-2 focus-within:border-[#7C3AED] focus-within:ring-2 focus-within:ring-purple-200 shadow-2xs">
+                    <span className="text-slate-400 font-black text-[13.5px] mr-1">₹</span>
+                    <input
+                      type="number"
+                      min={0}
+                      step={1000}
+                      value={calcSupplies === 0 ? "" : calcSupplies}
+                      onChange={(e) => setCalcSupplies(Math.max(0, Number(e.target.value) || 0))}
+                      placeholder="0"
+                      className="w-24 sm:w-28 text-right font-black text-[14px] text-slate-900 bg-transparent outline-none"
+                    />
+                  </div>
                 </div>
 
                 {/* 4. Food */}
@@ -1339,45 +1228,18 @@ export function HapPublicView({
                     </div>
                   </div>
 
-                  {calcInputMode === "presets" ? (
-                    <div className="relative">
-                      <select
-                        value={[10000, 25000, 50000, 100000, 200000].includes(calcFood) ? calcFood : "custom"}
-                        onChange={(e) => {
-                          if (e.target.value === "custom_mode") {
-                            setCalcInputMode("custom");
-                          } else {
-                            setCalcFood(Number(e.target.value));
-                          }
-                        }}
-                        className="appearance-none cursor-pointer rounded-2xl border border-slate-300 bg-white px-4 py-2 pr-9 font-bold text-[14px] text-slate-800 shadow-2xs hover:border-purple-300 focus:outline-none focus:ring-2 focus:ring-purple-200 transition min-w-[130px] text-left"
-                      >
-                        <option value={10000}>₹10,000</option>
-                        <option value={25000}>₹25,000</option>
-                        <option value={50000}>₹50,000</option>
-                        <option value={100000}>₹1,00,000</option>
-                        <option value={200000}>₹2,00,000</option>
-                        {![10000, 25000, 50000, 100000, 200000].includes(calcFood) && (
-                          <option value="custom">Custom: ₹{calcFood.toLocaleString("en-IN")}</option>
-                        )}
-                        <option value="custom_mode">✏️ Type custom...</option>
-                      </select>
-                      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-700 stroke-[2.5]" />
-                    </div>
-                  ) : (
-                    <div className="flex items-center bg-white border border-slate-300 rounded-2xl px-3.5 py-2 focus-within:border-[#7C3AED] focus-within:ring-2 focus-within:ring-purple-200 shadow-2xs">
-                      <span className="text-slate-400 font-black text-[13.5px] mr-1">₹</span>
-                      <input
-                        type="number"
-                        min={0}
-                        step={500}
-                        value={calcFood === 0 ? "" : calcFood}
-                        onChange={(e) => setCalcFood(Math.max(0, Number(e.target.value) || 0))}
-                        placeholder="0"
-                        className="w-24 sm:w-28 text-right font-black text-[14px] text-slate-900 bg-transparent outline-none"
-                      />
-                    </div>
-                  )}
+                  <div className="flex items-center bg-white border border-slate-300 rounded-2xl px-3.5 py-2 focus-within:border-[#7C3AED] focus-within:ring-2 focus-within:ring-purple-200 shadow-2xs">
+                    <span className="text-slate-400 font-black text-[13.5px] mr-1">₹</span>
+                    <input
+                      type="number"
+                      min={0}
+                      step={500}
+                      value={calcFood === 0 ? "" : calcFood}
+                      onChange={(e) => setCalcFood(Math.max(0, Number(e.target.value) || 0))}
+                      placeholder="0"
+                      className="w-24 sm:w-28 text-right font-black text-[14px] text-slate-900 bg-transparent outline-none"
+                    />
+                  </div>
                 </div>
 
                 {/* 5. Space */}
@@ -1396,46 +1258,18 @@ export function HapPublicView({
                     </div>
                   </div>
 
-                  {calcInputMode === "presets" ? (
-                    <div className="relative">
-                      <select
-                        value={[15000, 25000, 50000, 75000, 100000, 200000].includes(calcSpace) ? calcSpace : "custom"}
-                        onChange={(e) => {
-                          if (e.target.value === "custom_mode") {
-                            setCalcInputMode("custom");
-                          } else {
-                            setCalcSpace(Number(e.target.value));
-                          }
-                        }}
-                        className="appearance-none cursor-pointer rounded-2xl border border-slate-300 bg-white px-4 py-2 pr-9 font-bold text-[14px] text-slate-800 shadow-2xs hover:border-purple-300 focus:outline-none focus:ring-2 focus:ring-purple-200 transition min-w-[130px] text-left"
-                      >
-                        <option value={15000}>₹15,000</option>
-                        <option value={25000}>₹25,000</option>
-                        <option value={50000}>₹50,000</option>
-                        <option value={75000}>₹75,000</option>
-                        <option value={100000}>₹1,00,000</option>
-                        <option value={200000}>₹2,00,000</option>
-                        {![15000, 25000, 50000, 75000, 100000, 200000].includes(calcSpace) && (
-                          <option value="custom">Custom: ₹{calcSpace.toLocaleString("en-IN")}</option>
-                        )}
-                        <option value="custom_mode">✏️ Type custom...</option>
-                      </select>
-                      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-700 stroke-[2.5]" />
-                    </div>
-                  ) : (
-                    <div className="flex items-center bg-white border border-slate-300 rounded-2xl px-3.5 py-2 focus-within:border-[#7C3AED] focus-within:ring-2 focus-within:ring-purple-200 shadow-2xs">
-                      <span className="text-slate-400 font-black text-[13.5px] mr-1">₹</span>
-                      <input
-                        type="number"
-                        min={0}
-                        step={1000}
-                        value={calcSpace === 0 ? "" : calcSpace}
-                        onChange={(e) => setCalcSpace(Math.max(0, Number(e.target.value) || 0))}
-                        placeholder="0"
-                        className="w-24 sm:w-28 text-right font-black text-[14px] text-slate-900 bg-transparent outline-none"
-                      />
-                    </div>
-                  )}
+                  <div className="flex items-center bg-white border border-slate-300 rounded-2xl px-3.5 py-2 focus-within:border-[#7C3AED] focus-within:ring-2 focus-within:ring-purple-200 shadow-2xs">
+                    <span className="text-slate-400 font-black text-[13.5px] mr-1">₹</span>
+                    <input
+                      type="number"
+                      min={0}
+                      step={1000}
+                      value={calcSpace === 0 ? "" : calcSpace}
+                      onChange={(e) => setCalcSpace(Math.max(0, Number(e.target.value) || 0))}
+                      placeholder="0"
+                      className="w-24 sm:w-28 text-right font-black text-[14px] text-slate-900 bg-transparent outline-none"
+                    />
+                  </div>
                 </div>
               </div>
 
