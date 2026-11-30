@@ -112,9 +112,7 @@ export default function FoodMenuPage() {
                     WooFoo
                   </span>
                 </div>
-                <p className="hidden sm:block text-xs text-slate-500 font-medium truncate mt-0.5">
-                  Explore our delicious food and beverages.
-                </p>
+             
               </div>
             </div>
 
@@ -132,9 +130,7 @@ export default function FoodMenuPage() {
           </div>
 
           {/* Subtitle visible on mobile below header row */}
-          <p className="sm:hidden text-[11px] text-slate-500 font-medium mt-1 pl-1">
-            Explore our delicious food and beverages.
-          </p>
+         
         </div>
 
         {/* Search Bar */}

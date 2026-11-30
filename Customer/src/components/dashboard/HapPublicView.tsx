@@ -294,12 +294,12 @@ export function HapPublicView({
   };
 
   // Total Payout Calculation (matching commission model)
-  // Signup: ₹10/signup, Membership: 10%, Supplies: 2%, Food: 4%, Space: 10%
+  // Signup: ₹10/signup, Membership: 10%, Supplies: 2%, Food: 5%, Space: 10%
   const totalPayout = Math.round(
     calcSignups * 10 +
     calcMembership * 0.10 +
     calcSupplies * 0.02 +
-    calcFood * 0.04 +
+    calcFood * 0.05 +
     calcSpace * 0.10
   );
 
@@ -1334,7 +1334,7 @@ export function HapPublicView({
                         Food
                       </h4>
                       <p className="text-[11.5px] font-semibold text-slate-400 leading-tight mt-0.5">
-                        4% commission
+                        5% commission
                       </p>
                     </div>
                   </div>
