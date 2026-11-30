@@ -40,9 +40,9 @@ function ActivityCatalogueCard({activity}: {activity: ActivityItem}) {
   };
 
   return (
-    <div className="flex flex-col rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-2xs hover:shadow-md hover:border-orange-200 transition duration-200">
+    <div className="flex flex-col rounded-xl sm:rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-2xs hover:shadow-md hover:border-orange-200 transition duration-200">
       {/* Images Carousel */}
-      <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100">
+      <div className="relative aspect-[16/10] sm:aspect-[16/10] w-full overflow-hidden bg-slate-100">
         <img
           src={activity.images[activeImgIdx]}
           alt={`${activity.name} photo ${activeImgIdx + 1}`}
@@ -54,27 +54,27 @@ function ActivityCatalogueCard({activity}: {activity: ActivityItem}) {
             <button
               type="button"
               onClick={prevImg}
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-xs hover:bg-black/60 transition cursor-pointer"
+              className="absolute left-1 sm:left-2 top-1/2 -translate-y-1/2 flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-xs hover:bg-black/60 transition cursor-pointer"
               aria-label="Previous image"
             >
-              <ChevronLeft className="h-4.5 w-4.5" />
+              <ChevronLeft className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </button>
             <button
               type="button"
               onClick={nextImg}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-xs hover:bg-black/60 transition cursor-pointer"
+              className="absolute right-1 sm:right-2 top-1/2 -translate-y-1/2 flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-xs hover:bg-black/60 transition cursor-pointer"
               aria-label="Next image"
             >
-              <ChevronRight className="h-4.5 w-4.5" />
+              <ChevronRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </button>
-            <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 flex gap-1.5 bg-black/35 backdrop-blur-xs px-2.5 py-1 rounded-full">
+            <div className="absolute bottom-1.5 sm:bottom-2 left-1/2 -translate-x-1/2 flex gap-1 bg-black/35 backdrop-blur-xs px-2 py-0.5 rounded-full">
               {activity.images.map((_, idx) => (
                 <button
                   key={idx}
                   type="button"
                   onClick={() => setActiveImgIdx(idx)}
-                  className={`h-1.5 rounded-full transition-all ${
-                    activeImgIdx === idx ? 'w-4 bg-white' : 'w-1.5 bg-white/50'
+                  className={`h-1 sm:h-1.5 rounded-full transition-all ${
+                    activeImgIdx === idx ? 'w-3 sm:w-4 bg-white' : 'w-1 sm:w-1.5 bg-white/50'
                   }`}
                   aria-label={`Slide ${idx + 1}`}
                 />
@@ -85,29 +85,29 @@ function ActivityCatalogueCard({activity}: {activity: ActivityItem}) {
       </div>
 
       {/* Details: Name, Price, Query Button */}
-      <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between">
-        <div className="flex items-start justify-between gap-3">
-          <h3 className="text-base sm:text-lg font-black text-slate-900 leading-tight">
+      <div className="p-2.5 sm:p-5 flex-1 flex flex-col justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-1 sm:gap-3">
+          <h3 className="text-xs sm:text-base lg:text-lg font-black text-slate-900 leading-tight line-clamp-2">
             {activity.name}
           </h3>
-          <div className="text-right shrink-0">
-            <span className="text-lg sm:text-xl font-black text-[#EA580C] leading-none">
+          <div className="flex sm:flex-col items-baseline sm:items-end justify-between sm:justify-start gap-1 shrink-0">
+            <span className="text-sm sm:text-lg lg:text-xl font-black text-[#EA580C] leading-none">
               ₹{activity.pricePerHead}
             </span>
-            <span className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mt-0.5">
-              / per head
+            <span className="text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+              / head
             </span>
           </div>
         </div>
 
         {/* Query Now Button */}
-        <div className="mt-5 pt-3 border-t border-slate-100">
+        <div className="mt-3 sm:mt-5 pt-2 sm:pt-3 border-t border-slate-100">
           <button
             type="button"
             onClick={handleQuery}
-            className="w-full py-2.5 px-4 rounded-xl bg-[#EA580C] hover:bg-[#D97706] text-white text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 shadow-xs transition active:scale-95 cursor-pointer"
+            className="w-full py-2 sm:py-2.5 px-2 sm:px-4 rounded-lg sm:rounded-xl bg-[#EA580C] hover:bg-[#D97706] text-white text-[11px] sm:text-sm font-extrabold flex items-center justify-center gap-1 sm:gap-1.5 shadow-xs transition active:scale-95 cursor-pointer"
           >
-            <MessageCircle className="h-4 w-4" />
+            <MessageCircle className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             <span>Query Now</span>
           </button>
         </div>
@@ -216,13 +216,13 @@ export default function ActivitiesPage() {
       </header>
 
       {/* Full Screen Length Catalogue Grid */}
-      <main className="w-full px-4 sm:px-6 lg:px-8 xl:px-10 pt-6">
+      <main className="w-full px-3 sm:px-6 lg:px-8 xl:px-10 pt-4 sm:pt-6">
         {filteredActivities.length > 0 ? (
           <div
-            className={`grid gap-5 sm:gap-6 ${
+            className={`grid gap-3 sm:gap-5 lg:gap-6 ${
               columns === 3
-                ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
-                : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-2'
+                ? 'grid-cols-2 lg:grid-cols-3'
+                : 'grid-cols-2 lg:grid-cols-2'
             }`}
           >
             {filteredActivities.map(activity => (
