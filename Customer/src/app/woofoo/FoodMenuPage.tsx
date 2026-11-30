@@ -236,6 +236,7 @@ export default function FoodMenuPage() {
               <FoodItemCard
                 key={item.id}
                 item={item}
+                onBookClick={() => handleOpenBooking(item.name)}
               />
             ))}
           </div>
@@ -286,7 +287,6 @@ function FoodItemCard({
   item: FoodMenuItem;
   onBookClick: () => void;
 }) {
-  const bookThisItem = () => onBookClick();
   return (
     <motion.article
       initial={{opacity: 0, y: 10}}
