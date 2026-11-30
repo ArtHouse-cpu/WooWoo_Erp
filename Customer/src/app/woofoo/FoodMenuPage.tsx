@@ -236,7 +236,6 @@ export default function FoodMenuPage() {
               <FoodItemCard
                 key={item.id}
                 item={item}
-                onBookClick={() => handleOpenBooking(item.name)}
               />
             ))}
           </div>
@@ -328,7 +327,10 @@ function FoodItemCard({
             </p>
             <button
               type="button"
-              onClick={bookThisItem}
+              onClick={(e) => {
+                e.stopPropagation();
+                onBookClick();
+              }}
               className="ml-1 py-1 px-2.5 rounded-lg bg-[#FFF0EB] text-[#EA580C] text-[11px] font-bold hover:bg-[#EA580C] hover:text-white transition cursor-pointer shrink-0"
             >
               Book
