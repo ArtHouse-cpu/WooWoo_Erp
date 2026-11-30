@@ -306,6 +306,26 @@ export const FALLBACK_MEMBERSHIP_PLANS: MembershipPlan[] = [
     ],
     cashback: '3%',
   }),
+  fallbackPlan({
+    id: 'elite',
+    title: 'Elite',
+    badge: 'Yearly',
+    price: 1499,
+    cspEligible: true,
+    description: 'Best for top-tier creators & elite members',
+    iconKey: 'crown',
+    theme: THEME_BY_KEY.purple,
+    features: [
+      {label: 'Best for top-tier creators & elite members', was: 3999},
+      {label: 'VIP concierge & priority support', was: 3999},
+      {label: 'All exclusive elite benefits', was: 3999},
+    ],
+    discounts: [
+      {icon: 'store', label: 'Store 20%'},
+      {icon: 'space', label: 'Space 30%'},
+    ],
+    cashback: '5%',
+  }),
 ];
 
 export function mapApiPlanToMembershipPlan(plan: ApiMembershipPlan): MembershipPlan {

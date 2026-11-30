@@ -296,49 +296,36 @@ function FoodItemCard({
     >
       <div>
         {/* Food Image Container with consistent dimensions */}
-        <div className="relative aspect-4/3 w-full overflow-hidden bg-slate-100">
-          <img
-            src={item.image || undefined}
-            alt={item.name}
-            loading="lazy"
-            className={`h-full w-full object-cover transition-transform duration-500 group-hover:scale-108 ${
-              item.image ? '' : 'hidden'
-            }`}
-          />
+        <div className="relative aspect-4/3 w-full overflow-hidden bg-slate-100 flex items-center justify-center">
+          {item.image ? (
+            <img
+              src={item.image}
+              alt={item.name}
+              loading="lazy"
+              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-108"
+            />
+          ) : (
+            <div className="flex flex-col items-center justify-center text-slate-300">
+              <UtensilsCrossed className="h-8 w-8 stroke-[1.5]" />
+            </div>
+          )}
+
+          {/* Floating Price Badge on Right Bottom */}
+          <div className="absolute bottom-2 right-2 sm:bottom-2.5 sm:right-2.5 z-10 pointer-events-none">
+            <span className="inline-flex items-center rounded-xl bg-white/95 px-2.5 py-1 text-xs sm:text-sm font-black text-slate-900 shadow-md backdrop-blur-md border border-black/[0.06]">
+              <span className="text-[#EA580C] mr-0.5 font-bold">₹</span>
+              <span>{item.price.toLocaleString('en-IN')}</span>
+            </span>
+          </div>
         </div>
 
-        <div className="px-2.5 py-2 sm:px-3.5 sm:py-2.5">
-          <div className="flex items-center gap-2">
-            <span
-              className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border bg-white ${
-                item.isVeg ? 'border-emerald-600' : 'border-rose-600'
-              }`}
-              title={item.isVeg ? 'Vegetarian' : 'Non-Vegetarian'}
-            >
-              <span
-                className={`h-2 w-2 rounded-full ${item.isVeg ? 'bg-emerald-600' : 'bg-rose-600'}`}
-              />
-            </span>
-            <h3 className="min-w-0 flex-1 truncate text-left text-xs font-extrabold leading-snug text-slate-900 transition-colors group-hover:text-[#EA580C] sm:text-sm">
-              {item.name}
-            </h3>
-            <p className="shrink-0 text-right text-sm font-black tracking-tight text-[#EA580C] sm:text-base">
-              ₹{item.price.toLocaleString('en-IN')}
-            </p>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onBookClick();
-              }}
-              className="ml-1 py-1 px-2.5 rounded-lg bg-[#FFF0EB] text-[#EA580C] text-[11px] font-bold hover:bg-[#EA580C] hover:text-white transition cursor-pointer shrink-0"
-            >
-              Book
-            </button>
-          </div>
+        <div className="px-2.5 py-2.5 sm:px-3.5 sm:py-3">
+          <h3 className="truncate text-left text-xs sm:text-sm font-extrabold leading-snug text-slate-900 transition-colors group-hover:text-[#EA580C]">
+            {item.name}
+          </h3>
 
           {item.description ? (
-            <p className="mt-1 line-clamp-2 text-[10px] font-medium leading-relaxed text-slate-500 sm:text-xs">
+            <p className="mt-1 line-clamp-2 text-[10px] sm:text-xs font-medium leading-relaxed text-slate-500">
               {item.description}
             </p>
           ) : null}

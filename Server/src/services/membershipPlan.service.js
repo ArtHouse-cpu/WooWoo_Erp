@@ -6,6 +6,7 @@ const DEFAULT_THEME_BY_PLAN_ID = {
   junior: 'green',
   premium: 'orange',
   pro: 'orange',
+  elite: 'purple',
 };
 
 const DEFAULT_ICON_BY_PLAN_ID = {
@@ -14,6 +15,7 @@ const DEFAULT_ICON_BY_PLAN_ID = {
   junior: 'graduation',
   premium: 'crown',
   pro: 'crown',
+  elite: 'crown',
 };
 
 const toPlainUsageLimits = usageLimits => {
@@ -67,7 +69,14 @@ const resolveCategoryCashback = (displayValue, usageLimits, matchers) => {
 const isPremiumMembership = membership => {
   const planId = String(membership?.planId || '').trim().toLowerCase();
   const name = String(membership?.displayName || '').trim().toLowerCase();
-  return planId === 'premium' || name === 'premium' || name.includes('premium');
+  return (
+    planId === 'premium' ||
+    name === 'premium' ||
+    name.includes('premium') ||
+    planId === 'elite' ||
+    name === 'elite' ||
+    name.includes('elite')
+  );
 };
 
 export const getListedPlanPrice = membership => {

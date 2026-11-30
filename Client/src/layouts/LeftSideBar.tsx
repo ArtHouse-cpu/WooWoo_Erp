@@ -35,6 +35,7 @@ import {
   HardDrive,
   ScanLine,
   Settings,
+  Bell,
 } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
@@ -350,7 +351,7 @@ const MENU_GROUPS: MenuGroup[] = [
       {
         name: "Notify",
         label: "Notify",
-        icon: Megaphone,
+        icon: Bell,
         path: "/notify",
       },
     ],

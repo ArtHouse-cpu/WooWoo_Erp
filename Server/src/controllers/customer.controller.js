@@ -64,6 +64,7 @@ const validMemberships = [
   'special',
   'junior',
   'general',
+  'elite',
 ];
 
 const validGenders = ['male', 'female', 'other'];

@@ -1,4 +1,5 @@
 import {useState, useRef, useMemo} from 'react';
+import {useNavigate} from 'react-router-dom';
 import {
   X,
   Calendar,
@@ -10,16 +11,19 @@ import {
   Heart,
   Sparkles,
   MessageCircle,
+  Palette,
+  Compass,
 } from 'lucide-react';
 import {motion, AnimatePresence} from 'framer-motion';
 import {ServiceQueryModal, type ServiceTypeCategory} from './ServiceQueryModal';
+import {ActivitiesCatalogueModal} from './ActivitiesCatalogueModal';
 
 type ServicesBottomSheetProps = {
   isOpen: boolean;
   onClose: () => void;
 };
 
-type TabId = 'creative-events' | 'classes' | 'photo-framing';
+type TabId = 'creative-events' | 'classes' | 'photo-framing' | 'activities';
 
 type ServiceItem = {
   id: string;
@@ -29,10 +33,13 @@ type ServiceItem = {
 };
 
 export function ServicesBottomSheet({isOpen, onClose}: ServicesBottomSheetProps) {
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<TabId>('creative-events');
   const [activeDot, setActiveDot] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [isQueryModalOpen, setIsQueryModalOpen] = useState(false);
+  const [isCatalogueModalOpen, setIsCatalogueModalOpen] = useState(false);
+  const [selectedActivityId, setSelectedActivityId] = useState<string | undefined>(undefined);
   const [selectedServiceForQuery, setSelectedServiceForQuery] = useState<{
     category: ServiceTypeCategory;
     name: string;
@@ -57,6 +64,7 @@ export function ServicesBottomSheet({isOpen, onClose}: ServicesBottomSheetProps)
     {id: 'creative-events' as TabId, label: 'Creative Events', icon: Calendar},
     {id: 'classes' as TabId, label: 'Classes', icon: GraduationCap},
     {id: 'photo-framing' as TabId, label: 'Photo Framing', icon: ImageIcon},
+    {id: 'activities' as TabId, label: 'Activities', icon: Palette},
   ];
 
   const creativeEventsServices: ServiceItem[] = [
@@ -161,6 +169,56 @@ export function ServicesBottomSheet({isOpen, onClose}: ServicesBottomSheetProps)
         id: 'f4',
         title: 'Architectural Shadowbox Acrylic Frame',
         image: 'https://images.unsplash.com/photo-1499783300057-475a43b27b6a?auto=format&fit=crop&w=300&q=80',
+        mediaType: 'image',
+      },
+    ],
+    'activities': [
+      {
+        id: 'act-face-painting',
+        title: 'Face Painting',
+        image: 'https://images.unsplash.com/photo-1579783902614-a3fb3927b675?auto=format&fit=crop&w=300&q=80',
+        mediaType: 'image',
+      },
+      {
+        id: 'act-tote-bag',
+        title: 'Tote Bag Painting',
+        image: 'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=300&q=80',
+        mediaType: 'image',
+      },
+      {
+        id: 'act-pottery',
+        title: 'Pottery & Clay Modeling',
+        image: 'https://images.unsplash.com/photo-1565192647048-f997ded87958?auto=format&fit=crop&w=300&q=80',
+        mediaType: 'video',
+      },
+      {
+        id: 'act-canvas',
+        title: 'Canvas Acrylic Painting',
+        image: 'https://images.unsplash.com/photo-1460661419201-fd4cecdf8a8b?auto=format&fit=crop&w=300&q=80',
+        mediaType: 'video',
+      },
+      {
+        id: 'act-fluid',
+        title: 'Fluid Art (Pouring)',
+        image: 'https://images.unsplash.com/photo-1541701494587-cb58502866ab?auto=format&fit=crop&w=300&q=80',
+        mediaType: 'image',
+      },
+      {
+        id: 'act-resin',
+        title: 'Resin Art Coasters',
+        image: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=300&q=80',
+        mediaType: 'image',
+      },
+      {
+        id: 'act-mosaic',
+        title: 'Mirror Mosaic Art',
+        image: 'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=300&q=80',
+        mediaType: 'image',
+      },
+      {
+        id: 'act-bottle',
+        title: 'Bottle Art & Decoupage',
+        image: 'https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=300&q=80',
         mediaType: 'image',
       },
     ],
@@ -307,7 +365,14 @@ export function ServicesBottomSheet({isOpen, onClose}: ServicesBottomSheetProps)
                         return (
                           <div
                             key={service.id}
-                            onClick={() => openQueryModal(service.title)}
+                            onClick={() => {
+                              if (activeTab === 'activities') {
+                                setSelectedActivityId(service.id);
+                                setIsCatalogueModalOpen(true);
+                              } else {
+                                openQueryModal(service.title);
+                              }
+                            }}
                             className="relative h-[155px] w-[120px] sm:h-[170px] sm:w-[130px] shrink-0 snap-start overflow-hidden rounded-[18px] border border-black/[0.05] shadow-2xs group cursor-pointer"
                           >
                             <img
@@ -407,15 +472,42 @@ export function ServicesBottomSheet({isOpen, onClose}: ServicesBottomSheetProps)
 
             {/* Bottom sticky CTA Button */}
             <div className="sticky bottom-0 bg-white border-t border-slate-100 p-4 z-10 pb-[max(1rem,env(safe-area-inset-bottom))]">
-              {/* Query Now Button */}
-              <button
-                type="button"
-                onClick={() => openQueryModal()}
-                className="w-full py-3 px-3 rounded-[16px] bg-[#EA580C] text-white text-[14px] font-extrabold flex items-center justify-center gap-1.5 hover:bg-[#D97706] transition-colors shadow-xs cursor-pointer"
-              >
-                <MessageCircle className="h-4.5 w-4.5" strokeWidth={2.5} />
-                <span>Query Now</span>
-              </button>
+              {activeTab === 'activities' ? (
+                <div className="flex items-stretch gap-3">
+                  {/* Explore Service CTA button on left of query now button */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      navigate('/services/activities');
+                    }}
+                    className="flex-1 py-3 px-3 rounded-[16px] border border-[#EA580C] text-[#EA580C] text-[14px] font-extrabold flex items-center justify-center gap-1.5 hover:bg-[#FFF8F2] transition-colors cursor-pointer"
+                  >
+                    <Compass className="h-4.5 w-4.5" strokeWidth={2.5} />
+                    <span>Explore Service</span>
+                  </button>
+
+                  {/* Query Now Button */}
+                  <button
+                    type="button"
+                    onClick={() => openQueryModal('', 'birthday')}
+                    className="flex-1 py-3 px-3 rounded-[16px] bg-[#EA580C] text-white text-[14px] font-extrabold flex items-center justify-center gap-1.5 hover:bg-[#D97706] transition-colors shadow-xs cursor-pointer"
+                  >
+                    <MessageCircle className="h-4.5 w-4.5" strokeWidth={2.5} />
+                    <span>Query Now</span>
+                  </button>
+                </div>
+              ) : (
+                /* Query Now Button */
+                <button
+                  type="button"
+                  onClick={() => openQueryModal()}
+                  className="w-full py-3 px-3 rounded-[16px] bg-[#EA580C] text-white text-[14px] font-extrabold flex items-center justify-center gap-1.5 hover:bg-[#D97706] transition-colors shadow-xs cursor-pointer"
+                >
+                  <MessageCircle className="h-4.5 w-4.5" strokeWidth={2.5} />
+                  <span>Query Now</span>
+                </button>
+              )}
             </div>
           </motion.div>
         </div>
@@ -427,6 +519,13 @@ export function ServicesBottomSheet({isOpen, onClose}: ServicesBottomSheetProps)
         onClose={() => setIsQueryModalOpen(false)}
         initialCategory={selectedServiceForQuery.category}
         initialServiceName={selectedServiceForQuery.name}
+      />
+
+      {/* Activities Catalogue Modal */}
+      <ActivitiesCatalogueModal
+        isOpen={isCatalogueModalOpen}
+        onClose={() => setIsCatalogueModalOpen(false)}
+        selectedActivityId={selectedActivityId}
       />
     </AnimatePresence>
   );

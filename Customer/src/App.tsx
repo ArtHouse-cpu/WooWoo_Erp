@@ -47,6 +47,7 @@ import PublicSpacePage from './app/spaces/PublicSpacePage';
 import CvpProgramPage from './app/programs/CvpProgramPage';
 import HapProgramPage from './app/programs/HapProgramPage';
 import FoodMenuPage from './app/woofoo/FoodMenuPage';
+import ActivitiesPage from './app/services/ActivitiesPage';
 
 
 const queryClient = new QueryClient({
@@ -123,6 +124,7 @@ export default function App() {
 
                 <Route path="/refer-and-earn" element={<ReferAndEarnPage />} />
                 <Route path="/supplies" element={<SuppliesMarketplacePage />} />
+                <Route path="/services/activities" element={<ActivitiesPage />} />
               </Route>
             </Route>
 
@@ -145,6 +147,8 @@ export default function App() {
             <Route path="/woofoo/menu" element={<FoodMenuPage />} />
             <Route path="/food-menu" element={<FoodMenuPage />} />
             <Route path="/menu" element={<FoodMenuPage />} />
+            <Route path="/services/activities" element={<ActivitiesPage />} />
+            <Route path="/services" element={<Navigate to="/services/activities" replace />} />
             <Route path="/supplies/product/:id" element={<PublicProductPage />} />
             <Route path="/spaces" element={<SpacesMarketplacePage />} />
             <Route path="/spaces/exclusive" element={<SpacesMarketplacePage initialType="Exclusive" />} />
