@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
 import {
-  Briefcase,
   Calendar,
   ChevronDown,
   ChevronLeft,
@@ -1111,7 +1110,9 @@ export default function HomeScreen() {
                   parseDate(s?.startDate),
                 phone: String(s?.customerPhone || s?.phone || ""),
                 code,
-                paymentType: String(s?.paymentMethod || s?.paymentMode || "UPI"),
+                paymentType: formatPaymentType(
+                  s?.mode || s?.paymentMethod || s?.paymentMode,
+                ),
                 badge: plan,
                 owner: String(s?.salesPersonName || "System"),
                 raw: s,
@@ -3273,7 +3274,7 @@ export default function HomeScreen() {
                               {row.code}
                             </span>
                             <span className="inline-flex items-center rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-slate-600">
-                              {row.paymentType || "UPI"}
+                              {row.paymentType || "—"}
                             </span>
                           </div>
                         </div>
