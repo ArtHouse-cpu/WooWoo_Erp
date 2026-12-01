@@ -327,6 +327,7 @@ export const validateAndPersistSchedule = async ({
   checkIntervals = intervals,
   excludeId = null,
   persist,
+  allowPast = false,
 }) => {
   if (checkIntervals.length === 0) return persist();
 
@@ -340,12 +341,14 @@ export const validateAndPersistSchedule = async ({
   }
 
   const now = nowInBusinessTz();
-  const past = checkIntervals.find(iv => isIntervalPast(iv, now));
-  if (past) {
-    throw new BookingValidationError(400, 'PAST_BOOKING', BOOKING_MESSAGES.PAST, {
-      date: past.date,
-      startTime: minutesToTime(past.start),
-    });
+  if (!allowPast) {
+    const past = checkIntervals.find(iv => isIntervalPast(iv, now));
+    if (past) {
+      throw new BookingValidationError(400, 'PAST_BOOKING', BOOKING_MESSAGES.PAST, {
+        date: past.date,
+        startTime: minutesToTime(past.start),
+      });
+    }
   }
 
   if (!group.conflictScoped) return persist();

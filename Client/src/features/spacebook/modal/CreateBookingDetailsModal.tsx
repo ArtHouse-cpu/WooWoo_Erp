@@ -1523,9 +1523,14 @@ const CreateBookingDetailsModal = ({
       const eMin = timeToMinutes(endTime);
       if (sMin == null || eMin == null || eMin <= sMin) return "unavailable";
       if (originalSlotKeys.has(`${date}|${startTime}|${endTime}`)) return "available";
+      if (isEdit) {
+        return findBusyOverlaps(date, startTime, endTime, busySlots).length > 0
+          ? "booked"
+          : "available";
+      }
       return getSlotAvailability(date, startTime, endTime, busySlots, businessNow);
     },
-    [originalSlotKeys, busySlots, businessNow],
+    [originalSlotKeys, busySlots, businessNow, isEdit],
   );
 
   const toBadgeStatus = (status: SlotAvailability): SlotAvailability | "checking" =>
@@ -1559,6 +1564,7 @@ const CreateBookingDetailsModal = ({
   }, [multiDateSlots]);
 
   const durationPlanPast =
+    !isEdit &&
     isDurationPlan &&
     Boolean(coworkingStartDate) &&
     coworkingStartDate < todayKey &&
@@ -1582,8 +1588,7 @@ const CreateBookingDetailsModal = ({
     ? "booked"
     : "available";
 
-  const dateInputMin = (value: string) =>
-    isEdit && value && value < todayKey ? undefined : todayKey;
+  const dateInputMin = (_value?: string) => (isEdit ? undefined : todayKey);
 
   const renderSlotOptions = (
     slots: string[],

@@ -996,6 +996,7 @@ export const updateSpaceBooking = async (req, res) => {
         intervals,
         checkIntervals,
         excludeId: existing._id,
+        allowPast: true,
         persist,
       });
     } else {
