@@ -15,7 +15,6 @@ import {
   ChevronDown,
   ChevronRight,
   SlidersHorizontal,
-  ArrowUpDown,
   Home,
   FileText,
   Package,
@@ -158,6 +157,62 @@ function getInvoiceCategories(raw: any): string[] {
   return Array.from(categories);
 }
 
+type InvoiceSegment = "All" | "Food" | "Space" | "Service" | "Membership" | "Store";
+
+const INVOICE_SEGMENTS: { key: InvoiceSegment; label: string }[] = [
+  { key: "All", label: "All segments" },
+  { key: "Food", label: "Food" },
+  { key: "Space", label: "Space" },
+  { key: "Service", label: "Service" },
+  { key: "Membership", label: "Membership" },
+  { key: "Store", label: "Store" },
+];
+
+function lineSegment(item: any): Exclude<InvoiceSegment, "All"> {
+  const cat = String(
+    item?.lineCategory || item?.sourceType || item?.category || "",
+  ).toLowerCase();
+  const name = String(item?.productName || item?.name || "").toLowerCase();
+  if (cat === "food" || cat === "foods" || name.includes("food") || item?.isFood) {
+    return "Food";
+  }
+  if (cat === "space" || cat === "spaces" || name.includes("space") || item?.isSpace) {
+    return "Space";
+  }
+  if (cat === "service" || cat === "services" || name.includes("service")) {
+    return "Service";
+  }
+  if (/membership|subscription/.test(cat) || /membership|subscription/.test(name)) {
+    return "Membership";
+  }
+  return "Store";
+}
+
+function multiPaymentRows(raw: any) {
+  const pb = raw?.paymentBreakdown || {};
+  return [
+    { label: "Cash", amount: Number(pb.cash || 0) },
+    { label: "UPI", amount: Number(pb.upi || 0) },
+    { label: "Card", amount: Number(pb.card || 0) },
+    { label: "Wallet", amount: Number(pb.wallet || 0) },
+  ].filter((row) => row.amount > 0);
+}
+
+function invoiceMatchesSegment(raw: any, segment: InvoiceSegment) {
+  if (segment === "All") return true;
+  const items = Array.isArray(raw?.items) ? raw.items : [];
+  if (items.length > 0) {
+    return items.some((item: any) => lineSegment(item) === segment);
+  }
+  const categories = getInvoiceCategories(raw);
+  if (segment === "Store") {
+    return !categories.some((cat) =>
+      ["Food", "Space", "Service", "Membership"].includes(cat),
+    );
+  }
+  return categories.includes(segment);
+}
+
 function getCustomerMembershipLabel(raw: any): string | null {
   if (!raw) return null;
   const m =
@@ -227,10 +282,9 @@ export default function PosScreen() {
   const [viewInvoiceData, setViewInvoiceData] = useState<any>(null);
 
   // Mobile specific state
-  const [mobileSort, setMobileSort] = useState<
-    "default" | "amount_desc" | "amount_asc" | "date_desc" | "date_asc"
-  >("default");
   const [mobileModeFilter, setMobileModeFilter] = useState<string>("All");
+  const [segmentFilter, setSegmentFilter] = useState<InvoiceSegment>("All");
+  const [multiBreakdownRow, setMultiBreakdownRow] = useState<PosRow | null>(null);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [mobileDetailsOpen, setMobileDetailsOpen] = useState(false);
@@ -469,50 +523,30 @@ export default function PosScreen() {
     return () => window.removeEventListener(INVOICE_SAVED_EVENT, onSaved);
   }, []);
 
+  const segmentData = useMemo(() => {
+    if (segmentFilter === "All") return data;
+    return data.filter((row) => invoiceMatchesSegment(row.raw, segmentFilter));
+  }, [data, segmentFilter]);
+
   // Server already filters by fromDate/toDate — only filter status client-side.
   // Search is also sent to the API; keep a light client filter for status tabs.
   const filteredData = useMemo(() => {
-    return data.filter((row) => {
+    return segmentData.filter((row) => {
       const statusOk = activeTab === "All" || row.status === activeTab;
       return statusOk;
     });
-  }, [activeTab, data]);
+  }, [activeTab, segmentData]);
 
   const mobileDisplayData = useMemo(() => {
-    let list = filteredData;
-    if (mobileModeFilter !== "All") {
-      list = list.filter(
-        (r) => r.mode.toUpperCase() === mobileModeFilter.toUpperCase(),
-      );
-    }
-    if (mobileSort === "default") return list;
-    const sorted = [...list];
-    if (mobileSort === "amount_desc") {
-      return sorted.sort((a, b) => b.amount - a.amount);
-    }
-    if (mobileSort === "amount_asc") {
-      return sorted.sort((a, b) => a.amount - b.amount);
-    }
-    if (mobileSort === "date_desc") {
-      return sorted.sort(
-        (a, b) =>
-          new Date(b.raw?.invoiceDate || b.raw?.createdAt || 0).getTime() -
-          new Date(a.raw?.invoiceDate || a.raw?.createdAt || 0).getTime(),
-      );
-    }
-    if (mobileSort === "date_asc") {
-      return sorted.sort(
-        (a, b) =>
-          new Date(a.raw?.invoiceDate || a.raw?.createdAt || 0).getTime() -
-          new Date(b.raw?.invoiceDate || b.raw?.createdAt || 0).getTime(),
-      );
-    }
-    return sorted;
-  }, [filteredData, mobileModeFilter, mobileSort]);
+    if (mobileModeFilter === "All") return filteredData;
+    return filteredData.filter(
+      (r) => r.mode.toUpperCase() === mobileModeFilter.toUpperCase(),
+    );
+  }, [filteredData, mobileModeFilter]);
 
   useEffect(() => {
     setMobilePage(1);
-  }, [activeTab, search, datePreset, fromDate, toDate, mobileModeFilter, mobileSort]);
+  }, [activeTab, search, datePreset, fromDate, toDate, mobileModeFilter, segmentFilter]);
 
   const paginatedMobileData = useMemo(() => {
     return mobileDisplayData.slice(0, mobilePage * 20);
@@ -940,17 +974,17 @@ export default function PosScreen() {
 
   const statusCounts = useMemo(() => {
     const counts: Record<PosRow["status"] | "All", number> = {
-      All: data.length,
+      All: segmentData.length,
       Paid: 0,
       Pending: 0,
       Cancelled: 0,
       Draft: 0,
     };
-    for (const row of data) {
+    for (const row of segmentData) {
       counts[row.status] += 1;
     }
     return counts;
-  }, [data]);
+  }, [segmentData]);
 
   const invoiceTotals = useMemo(() => {
     const visible = invoiceFinance(
@@ -1316,7 +1350,7 @@ export default function PosScreen() {
             onClick={() => setMobileFilterOpen(true)}
             aria-label="Filter"
             className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border shadow-xs transition active:scale-95 ${
-              mobileModeFilter !== "All"
+              mobileModeFilter !== "All" || segmentFilter !== "All"
                 ? "border-blue-200 bg-blue-50 text-blue-700"
                 : "border-slate-200/90 bg-white text-slate-700 hover:bg-slate-50"
             }`}
@@ -1324,44 +1358,32 @@ export default function PosScreen() {
             <SlidersHorizontal
               size={15}
               className={
-                mobileModeFilter !== "All" ? "text-blue-600" : "text-slate-500"
+                mobileModeFilter !== "All" || segmentFilter !== "All"
+                  ? "text-blue-600"
+                  : "text-slate-500"
               }
             />
-            {mobileModeFilter !== "All" && (
+            {(mobileModeFilter !== "All" || segmentFilter !== "All") && (
               <span className="absolute top-2 right-2 h-1.5 w-1.5 rounded-full bg-blue-600 ring-2 ring-white" />
             )}
           </button>
 
-          {/* Default (Sort) Dropdown (icon only) */}
-          <div
-            className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border shadow-xs transition ${
-              mobileSort !== "default"
+          <select
+            value={segmentFilter}
+            onChange={(e) => setSegmentFilter(e.target.value as InvoiceSegment)}
+            className={`h-10 max-w-[7.5rem] shrink-0 cursor-pointer rounded-xl border px-2 text-xs font-semibold shadow-xs outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 ${
+              segmentFilter !== "All"
                 ? "border-blue-200 bg-blue-50 text-blue-700"
                 : "border-slate-200/90 bg-white text-slate-700"
             }`}
+            aria-label="Segment"
           >
-            <ArrowUpDown
-              size={15}
-              className={
-                mobileSort !== "default" ? "text-blue-600" : "text-slate-500"
-              }
-            />
-            {mobileSort !== "default" && (
-              <span className="absolute top-2 right-2 h-1.5 w-1.5 rounded-full bg-blue-600 ring-2 ring-white" />
-            )}
-            <select
-              value={mobileSort}
-              onChange={(e) => setMobileSort(e.target.value as any)}
-              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-              aria-label="Sort transactions"
-            >
-              <option value="default">Default</option>
-              <option value="amount_desc">Amount: High to Low</option>
-              <option value="amount_asc">Amount: Low to High</option>
-              <option value="date_desc">Date: Newest First</option>
-              <option value="date_asc">Date: Oldest First</option>
-            </select>
-          </div>
+            {INVOICE_SEGMENTS.map((segment) => (
+              <option key={segment.key} value={segment.key}>
+                {segment.key === "All" ? "Segment" : segment.label}
+              </option>
+            ))}
+          </select>
         </div>
 
         {/* C. Transaction Status Tabs (Pills) */}
@@ -1466,9 +1488,22 @@ export default function PosScreen() {
                         <span className="text-xs font-medium text-slate-500">
                           {row.bill}
                         </span>
-                        <span className="inline-flex items-center rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-slate-600">
-                          {row.mode}
-                        </span>
+                        {row.mode === "Multi" ? (
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setMultiBreakdownRow(row);
+                            }}
+                            className="inline-flex items-center rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-blue-700 ring-1 ring-inset ring-blue-200"
+                          >
+                            Multi
+                          </button>
+                        ) : (
+                          <span className="inline-flex items-center rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-slate-600">
+                            {row.mode}
+                          </span>
+                        )}
                         {categories.map((cat) => (
                           <span
                             key={cat}
@@ -1632,6 +1667,47 @@ export default function PosScreen() {
         </nav>
 
         {/* Mobile Filter Modal */}
+        {multiBreakdownRow && (
+          <div
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-3 sm:items-center md:hidden"
+            onClick={() => setMultiBreakdownRow(null)}
+          >
+            <div
+              className="w-full max-w-xs rounded-2xl bg-white p-4 shadow-xl"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Payment split</h3>
+                  <p className="mt-0.5 text-[11px] text-slate-500">{multiBreakdownRow.bill}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMultiBreakdownRow(null)}
+                  className="text-slate-400 hover:text-slate-600"
+                  aria-label="Close"
+                >
+                  <XCircle size={18} />
+                </button>
+              </div>
+              <div className="mt-3 space-y-2">
+                {multiPaymentRows(multiBreakdownRow.raw).length === 0 ? (
+                  <p className="text-xs text-slate-500">No split amounts were saved for this bill.</p>
+                ) : (
+                  multiPaymentRows(multiBreakdownRow.raw).map((part) => (
+                    <div key={part.label} className="flex items-center justify-between text-sm">
+                      <span className="text-slate-600">{part.label}</span>
+                      <span className="font-semibold text-slate-900">
+                        ₹{part.amount.toLocaleString("en-IN")}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
         {mobileFilterOpen && (
           <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4 md:hidden">
             <div className="w-full max-w-sm rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl">
@@ -1648,6 +1724,27 @@ export default function PosScreen() {
               </div>
 
               <div className="space-y-4 py-4">
+                <div>
+                  <label className="text-xs font-semibold text-slate-700">
+                    Segment
+                  </label>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {INVOICE_SEGMENTS.map((segment) => (
+                      <button
+                        key={segment.key}
+                        type="button"
+                        onClick={() => setSegmentFilter(segment.key)}
+                        className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                          segmentFilter === segment.key
+                            ? "bg-blue-600 text-white"
+                            : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                        }`}
+                      >
+                        {segment.key === "All" ? "All" : segment.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <div>
                   <label className="text-xs font-semibold text-slate-700">
                     Payment Mode
@@ -1678,6 +1775,7 @@ export default function PosScreen() {
                   type="button"
                   onClick={() => {
                     setMobileModeFilter("All");
+                    setSegmentFilter("All");
                     setMobileFilterOpen(false);
                   }}
                   className="flex-1 rounded-xl border border-slate-200 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
@@ -1885,6 +1983,21 @@ export default function PosScreen() {
                 className="w-full bg-transparent text-xs font-semibold normal-case tracking-normal text-slate-800 outline-none"
               />
             </span>
+          </label>
+          <label className="flex flex-col gap-1 text-[11px] font-bold uppercase tracking-wide text-slate-400">
+            Segment
+            <select
+              value={segmentFilter}
+              onChange={(e) => setSegmentFilter(e.target.value as InvoiceSegment)}
+              className={cvpFilterSelectClass + " w-40"}
+              aria-label="Segment"
+            >
+              {INVOICE_SEGMENTS.map((segment) => (
+                <option key={segment.key} value={segment.key}>
+                  {segment.label}
+                </option>
+              ))}
+            </select>
           </label>
           <label className="flex flex-col gap-1 text-[11px] font-bold uppercase tracking-wide text-slate-400">
             Date
