@@ -45,6 +45,14 @@ const vendorPaymentSchema = new mongoose.Schema(
         amount: {type: Number, default: 0, min: 0},
       },
     ],
+    expenseAllocations: [
+      {
+        expenseId: {type: mongoose.Schema.Types.ObjectId, ref: 'Expence'},
+        expenseCode: {type: String, default: ''},
+        title: {type: String, default: ''},
+        amount: {type: Number, default: 0, min: 0},
+      },
+    ],
     documents: [
       {
         url: {type: String, default: '', trim: true},

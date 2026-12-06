@@ -142,6 +142,10 @@ const buildPayload = (body = {}, {isUpdate = false} = {}) => {
   if (!isUpdate || body.expenseCode !== undefined) payload.expenseCode = String(body.expenseCode ?? '').trim();
   if (!isUpdate || body.title !== undefined) payload.title = String(body.title ?? '').trim();
   if (!isUpdate || body.category !== undefined) payload.category = String(body.category ?? 'Other').trim() || 'Other';
+  if (!isUpdate || body.subcategory !== undefined) {
+    const subcategory = String(body.subcategory ?? '').trim();
+    payload.subcategory = ['Utensils', 'Appliances', 'Others'].includes(subcategory) ? subcategory : '';
+  }
   if (!isUpdate || body.categoryId !== undefined) {
     const categoryId = String(body.categoryId ?? '').trim();
     payload.categoryId = mongoose.Types.ObjectId.isValid(categoryId) ? categoryId : null;

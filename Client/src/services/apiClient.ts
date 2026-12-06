@@ -426,6 +426,7 @@ export type CreateExpencePayload = {
   expenseCode?: string;
   title: string;
   category: string;
+  subcategory?: string;
   segment?: string;
   amount: number;
   paidAmount?: number;
@@ -3768,6 +3769,9 @@ export type Vendor360Summary = {
   credit: number;
   overdue: number;
   outstanding: number;
+  purchaseDue?: number;
+  expenseDue?: number;
+  expenseTotal?: number;
   purchaseFrequency?: number;
   lastPurchaseDate?: string | null;
   lastPurchaseCreatedAt?: string | null;
@@ -3787,6 +3791,17 @@ export type VendorTimelineItem = {
   by: string;
 };
 
+export type VendorExpenseBill = {
+  id: string;
+  expenseCode: string;
+  title: string;
+  date?: string | null;
+  amount: number;
+  paidAmount: number;
+  dueAmount: number;
+  status: string;
+};
+
 export type Vendor360Response = {
   success: boolean;
   vendor: VendorPayload & {
@@ -3800,6 +3815,7 @@ export type Vendor360Response = {
   orders: VendorBillRow[];
   returns: VendorBillRow[];
   payments: VendorPaymentRow[];
+  expenses?: VendorExpenseBill[];
   timeline?: VendorTimelineItem[];
 };
 
@@ -3849,6 +3865,7 @@ export const handleRecordVendorPayment = async (
     paidAt?: string;
     purchaseId?: string;
     purchaseIds?: string[];
+    expenseIds?: string[];
     documents?: { url: string; name: string; mimeType: string; size: number }[];
     clientKey: string;
   },

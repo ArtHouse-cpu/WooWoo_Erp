@@ -50,6 +50,7 @@ import {
   displayPaymentMode,
   displayPaymentStatus,
   displayPurchaseType,
+  resolvePaidDueAmounts,
 } from "@/features/purchase/utils/purchasePaymentDisplay";
 
 type DebitNoteRow = {
@@ -669,10 +670,6 @@ export default function DebitNoteScreen() {
   });
   return (
     <div className="min-w-0 space-y-2.5 p-1 sm:space-y-4">
-      {/* ============================================================== */}
-      {/* MOBILE RESPONSIVE VIEW (screens < md / 768px)                  */}
-      {/* Matches user reference Invoice screen layout                   */}
-      {/* ============================================================== */}
       <div className="block md:hidden space-y-3 pb-24">
         {/* A. Top Navigation Tabs */}
         <div className="-mx-1 border-b border-slate-200 bg-white px-2">

@@ -33,6 +33,36 @@ const loadVendor = async id => {
   return {vendor};
 };
 
+const expenseBelongs = (expense, vendor) => {
+  if (String(expense.vendorId || '') === String(vendor._id)) return true;
+  const names = [vendor.name, vendor.companyName]
+    .map(value => String(value || '').trim().toLowerCase())
+    .filter(Boolean);
+  return names.includes(String(expense.paidTo || '').trim().toLowerCase());
+};
+
+const expenseMatch = vendor => {
+  const names = [vendor.name, vendor.companyName]
+    .map(value => String(value || '').trim())
+    .filter(Boolean);
+  const clauses = [{vendorId: vendor._id}];
+  for (const name of names) {
+    clauses.push({paidTo: new RegExp(`^${escapeRegex(name)}$`, 'i')});
+  }
+  return {$or: clauses};
+};
+
+const resolvedExpenseDue = doc => {
+  const amount = roundMoney(doc.amount);
+  const paidAmount = roundMoney(doc.paidAmount);
+  let due = doc.dueAmount != null ? roundMoney(doc.dueAmount) : roundMoney(Math.max(0, amount - paidAmount));
+  if (String(doc.status || '') === 'Paid') return 0;
+  if (String(doc.status || '') === 'Pending' && due <= 0 && paidAmount < amount) {
+    return roundMoney(amount - paidAmount);
+  }
+  return due;
+};
+
 const vendorMatch = vendor => {
   const names = [vendor.name, vendor.companyName]
     .map(value => String(value || '').trim())
@@ -63,6 +93,17 @@ const dueOn = (doc, dueDays) => {
   return due;
 };
 
+const mapExpense = doc => ({
+  id: String(doc._id),
+  expenseCode: doc.expenseCode || '',
+  title: doc.title || 'Expense',
+  date: doc.date || doc.createdAt || null,
+  amount: roundMoney(doc.amount),
+  paidAmount: roundMoney(doc.paidAmount),
+  dueAmount: resolvedExpenseDue(doc),
+  status: doc.status || '',
+});
+
 const mapBill = (doc, dueDays) => {
   const dueDate = dueOn(doc, dueDays);
   const dueAmount = roundMoney(doc.dueAmount);
@@ -83,12 +124,16 @@ const mapBill = (doc, dueDays) => {
   };
 };
 
-const buildSummary = (vendor, purchases, orders, returns, payments) => {
+const buildSummary = (vendor, purchases, orders, returns, payments, expenses = []) => {
   const bills = active(purchases);
   const openOrders = active(orders);
   const openReturns = active(returns);
+  const openExpenses = expenses.filter(row => String(row.status || '').toLowerCase() !== 'cancelled' && resolvedExpenseDue(row) > 0);
+  const expenseRows = expenses.filter(row => String(row.status || '').toLowerCase() !== 'cancelled');
   const purchaseTotal = roundMoney(bills.reduce((sum, row) => sum + (Number(row.amount) || 0), 0));
   const purchaseDue = roundMoney(bills.reduce((sum, row) => sum + (Number(row.dueAmount) || 0), 0));
+  const expenseTotal = roundMoney(expenseRows.reduce((sum, row) => sum + (Number(row.amount) || 0), 0));
+  const expenseDue = roundMoney(openExpenses.reduce((sum, row) => sum + resolvedExpenseDue(row), 0));
   const paidOnBills = roundMoney(bills.reduce((sum, row) => sum + (Number(row.paidAmount) || 0), 0));
   const returnTotal = roundMoney(openReturns.reduce((sum, row) => sum + (Number(row.amount) || 0), 0));
   const orderTotal = roundMoney(openOrders.reduce((sum, row) => sum + (Number(row.amount) || 0), 0));
@@ -108,8 +153,8 @@ const buildSummary = (vendor, purchases, orders, returns, payments) => {
       adjustment += payment.adjustmentEffect === 'decrease' ? -amount : amount;
     }
   }
-  const payable = roundMoney(openingBalance + purchaseTotal - returnTotal);
-  const outstanding = roundMoney(openingBalance + purchaseDue - returnTotal - advance - payIn + adjustment);
+  const payable = roundMoney(openingBalance + purchaseTotal + expenseTotal - returnTotal);
+  const outstanding = roundMoney(openingBalance + purchaseDue + expenseDue - returnTotal - advance - payIn + adjustment);
   const overdue = roundMoney(
     bills.reduce((sum, row) => {
       const dueDate = dueOn(row, vendor.defaultDueDays);
@@ -119,7 +164,11 @@ const buildSummary = (vendor, purchases, orders, returns, payments) => {
   );
   return {
     purchaseTotal,
+    purchaseDue,
     purchaseCount: bills.length,
+    expenseTotal,
+    expenseDue,
+    expenseCount: openExpenses.length,
     orderTotal,
     orderCount: openOrders.length,
     returnTotal,
@@ -185,7 +234,7 @@ export const getVendor360 = async (req, res) => {
     const [enrollment, activities, expenses] = await Promise.all([
       CustomersailorProgram.findOne({vendorId: loaded.vendor._id, status: 'active'}).select('displayName createdAt updatedAt').lean(),
       VendorActivity.find({vendorId: loaded.vendor._id}).sort({at: -1}).limit(80).lean(),
-      Expence.find({vendorId: loaded.vendor._id, status: {$ne: 'Cancelled'}}).sort({date: -1}).limit(80).lean(),
+      Expence.find({...expenseMatch(loaded.vendor), status: {$ne: 'Cancelled'}}).sort({date: -1}).lean(),
     ]);
     const cspLabel = enrollment
       ? `CSP · ${String(enrollment.displayName || loaded.vendor.name || 'Sailor').trim()}`
@@ -204,7 +253,7 @@ export const getVendor360 = async (req, res) => {
       }
       return true;
     };
-    const summary = buildSummary(loaded.vendor, purchases, orders, returns, payments);
+    const summary = buildSummary(loaded.vendor, purchases, orders, returns, payments, expenses);
     const confirmed = active(purchases);
     const periodBills = confirmed.filter(row => inPeriod(row.invoiceDate || row.createdAt));
     const lastPurchase = confirmed.reduce((latest, row) => {
@@ -312,6 +361,7 @@ export const getVendor360 = async (req, res) => {
       orders: active(orders).map(row => mapBill(row, dueDays)),
       returns: active(returns).map(row => mapBill(row, dueDays)),
       payments: payments.map(serializePayment),
+      expenses: expenses.map(mapExpense),
       timeline,
     });
   } catch (error) {
@@ -381,6 +431,40 @@ export const recordVendorPayment = async (req, res) => {
     ]
       .map(value => String(value || '').trim())
       .filter((value, index, list) => value && list.indexOf(value) === index);
+    const requestedExpenseIds = (Array.isArray(req.body?.expenseIds) ? req.body.expenseIds : [])
+      .map(value => String(value || '').trim())
+      .filter((value, index, list) => value && list.indexOf(value) === index);
+    const expenseAllocations = [];
+    const expenseRollback = [];
+    const expenseBills = [];
+
+    if ((requestedIds.length || requestedExpenseIds.length) && direction !== 'pay-out') {
+      return res.status(400).json({success: false, message: 'Only a pay-out can be applied to a bill.'});
+    }
+
+    for (const requestedExpense of requestedExpenseIds) {
+      if (!mongoose.Types.ObjectId.isValid(requestedExpense)) {
+        return res.status(400).json({success: false, message: 'That expense bill was not found.'});
+      }
+      const expense = await Expence.findById(requestedExpense);
+      if (!expense || !expenseBelongs(expense, vendor)) {
+        return res.status(404).json({success: false, message: 'That expense bill was not found for this vendor.'});
+      }
+      if (String(expense.status || '') === 'Cancelled') {
+        return res.status(400).json({success: false, message: 'A cancelled expense cannot accept a payment.'});
+      }
+      const billAmount = roundMoney(expense.amount);
+      const billPaid = roundMoney(expense.paidAmount);
+      let due = expense.dueAmount != null ? roundMoney(expense.dueAmount) : roundMoney(Math.max(0, billAmount - billPaid));
+      if (String(expense.status || '') === 'Paid') due = 0;
+      else if (String(expense.status || '') === 'Pending' && due <= 0 && billPaid < billAmount) {
+        due = roundMoney(billAmount - billPaid);
+      }
+      if (due <= 0) {
+        return res.status(400).json({success: false, message: `${expense.expenseCode || expense.title || 'A selected expense'} has no outstanding balance.`});
+      }
+      expenseBills.push(expense);
+    }
 
     if (requestedIds.length) {
       if (direction !== 'pay-out') {
@@ -404,7 +488,10 @@ export const recordVendorPayment = async (req, res) => {
         }
         bills.push(purchase);
       }
-      const eligible = roundMoney(bills.reduce((sum, row) => sum + roundMoney(row.dueAmount), 0));
+      const eligible = roundMoney(
+        bills.reduce((sum, row) => sum + roundMoney(row.dueAmount), 0)
+        + expenseBills.reduce((sum, row) => sum + resolvedExpenseDue(row), 0),
+      );
       if (amount > eligible + 0.5) {
         return res.status(400).json({
           success: false,
@@ -465,6 +552,99 @@ export const recordVendorPayment = async (req, res) => {
       purchaseInvoice = allocations.map(row => row.purchaseInvoice).filter(Boolean).join(', ');
     }
 
+    const expenseMode = method === 'Bank' ? 'Bank Transfer' : method;
+    const allowedModes = new Set(['Cash', 'UPI', 'Card', 'Bank Transfer', 'Wallet', 'Due']);
+    if (expenseBills.length) {
+      if (!requestedIds.length) {
+        const eligible = roundMoney(expenseBills.reduce((sum, row) => sum + resolvedExpenseDue(row), 0));
+        if (amount > eligible + 0.5) {
+          return res.status(400).json({
+            success: false,
+            message: `Payment cannot exceed the outstanding amount of ${eligible}.`,
+          });
+        }
+      }
+      let remaining = roundMoney(amount - appliedAmount);
+      for (const expense of expenseBills) {
+        if (remaining <= 0) break;
+        const amount = roundMoney(expense.amount);
+        const paidAmount = roundMoney(expense.paidAmount);
+        let due = expense.dueAmount != null ? roundMoney(expense.dueAmount) : roundMoney(Math.max(0, amount - paidAmount));
+        if (String(expense.status || '') === 'Paid') due = 0;
+        else if (String(expense.status || '') === 'Pending' && due <= 0 && paidAmount < amount) {
+          due = roundMoney(amount - paidAmount);
+        }
+        const slice = roundMoney(Math.min(remaining, due));
+        const storedDue = roundMoney(expense.dueAmount);
+        const nextPaid = roundMoney((Number(expense.paidAmount) || 0) + slice);
+        const nextDue = roundMoney(Math.max(0, (Number(expense.amount) || 0) - nextPaid));
+        const settled = nextDue <= 0.5;
+        const updated = await Expence.findOneAndUpdate(
+          storedDue + 0.01 >= slice
+            ? {_id: expense._id, dueAmount: {$gte: slice - 0.01}}
+            : {_id: expense._id, status: 'Pending'},
+          {
+            $set: {
+              paidAmount: settled ? roundMoney(expense.amount) : nextPaid,
+              dueAmount: settled ? 0 : nextDue,
+              status: settled ? 'Paid' : 'Pending',
+              vendorId: expense.vendorId || vendor._id,
+              ...(allowedModes.has(expenseMode) ? {mode: expenseMode} : {}),
+            },
+            $push: {
+              payments: {
+                amount: slice,
+                mode: allowedModes.has(expenseMode) ? expenseMode : 'Cash',
+                notes: 'Vendor pay-out',
+                paidAt,
+              },
+            },
+          },
+          {new: true},
+        );
+        if (!updated) {
+          for (const previous of rolledBack) {
+            await Purchase.updateOne({_id: previous.id}, {$set: {
+              paidAmount: previous.paidAmount,
+              dueAmount: previous.dueAmount,
+              status: previous.status,
+              paymentMode: previous.paymentMode,
+              purchaseType: previous.purchaseType,
+            }});
+          }
+          for (const previous of expenseRollback) {
+            await Expence.updateOne({_id: previous.id}, {$set: {
+              paidAmount: previous.paidAmount,
+              dueAmount: previous.dueAmount,
+              status: previous.status,
+              mode: previous.mode,
+            }});
+          }
+          return res.status(409).json({success: false, message: 'A selected expense was updated by another payment. Refresh and try again.'});
+        }
+        expenseRollback.push({
+          id: expense._id,
+          paidAmount: expense.paidAmount,
+          dueAmount: expense.dueAmount,
+          status: expense.status,
+          mode: expense.mode,
+        });
+        expenseAllocations.push({
+          expenseId: expense._id,
+          expenseCode: expense.expenseCode || '',
+          title: expense.title || '',
+          amount: slice,
+        });
+        appliedAmount = roundMoney(appliedAmount + slice);
+        remaining = roundMoney(remaining - slice);
+      }
+      advanceAmount = 0;
+      const expenseLabels = expenseAllocations
+        .map(row => row.expenseCode || row.title)
+        .filter(Boolean);
+      purchaseInvoice = [purchaseInvoice, ...expenseLabels].filter(Boolean).join(', ');
+    }
+
     const documents = (Array.isArray(req.body?.documents) ? req.body.documents : [])
       .map(row => ({
         url: String(row?.url || '').trim().slice(0, 500),
@@ -490,6 +670,7 @@ export const recordVendorPayment = async (req, res) => {
         purchaseId,
         purchaseInvoice,
         allocations,
+        expenseAllocations,
         documents,
         history: [{
           action: 'created',
@@ -504,7 +685,8 @@ export const recordVendorPayment = async (req, res) => {
       const payments = await VendorPayment.find({vendorId: vendor._id}).lean();
       const purchases = await Purchase.find(vendorMatch(vendor)).select('amount paidAmount dueAmount status invoiceDate vendorDate').lean();
       const returns = await PurchaseReturn.find(vendorMatch(vendor)).select('amount status').lean();
-      const summary = buildSummary(vendor, purchases, [], returns, payments);
+      const expenses = await Expence.find({...expenseMatch(vendor), status: {$ne: 'Cancelled'}}).select('amount dueAmount status').lean();
+      const summary = buildSummary(vendor, purchases, [], returns, payments, expenses);
       await Vendor.updateOne(
         {_id: vendor._id},
         {$set: {netBalance: summary.outstanding, closingBalance: summary.outstanding}},
@@ -523,6 +705,16 @@ export const recordVendorPayment = async (req, res) => {
             status: previous.status,
             paymentMode: previous.paymentMode,
             purchaseType: previous.purchaseType,
+          }});
+        }
+      }
+      if (expenseRollback.length) {
+        for (const previous of expenseRollback) {
+          await Expence.updateOne({_id: previous.id}, {$set: {
+            paidAmount: previous.paidAmount,
+            dueAmount: previous.dueAmount,
+            status: previous.status,
+            mode: previous.mode,
           }});
         }
       }

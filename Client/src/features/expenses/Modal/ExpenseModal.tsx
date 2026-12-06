@@ -38,6 +38,7 @@ export type ExpenseDraft = {
   title: string;
   description: string;
   category: string;
+  subcategory?: string;
   segment?: string;
   amount: number;
   paidTo: string;
@@ -87,6 +88,7 @@ const EMPTY_FORM = {
   title: "",
   description: "",
   category: "",
+  subcategory: "",
   segment: "",
   amount: "",
   paidTo: "",
@@ -331,6 +333,8 @@ function categoriesForSegment(segment: string) {
   return key ? CATEGORIES_BY_SEGMENT[key] : [];
 }
 
+const SUBCATEGORY_OPTIONS = ["Utensils", "Appliances", "Others"];
+
 const MODE_OPTIONS = ["Cash", "UPI", "Card", "Bank Transfer", "Wallet", "Due"];
 const STATUS_OPTIONS = ["Paid", "Pending", "Cancelled"];
 
@@ -341,6 +345,9 @@ function toForm(initial?: ExpenseModalValues | null) {
     title: initial.title || "",
     description: initial.description || "",
     category: initial.category || "",
+    subcategory: SUBCATEGORY_OPTIONS.includes(initial.subcategory || "")
+      ? initial.subcategory || ""
+      : "",
     segment: initial.segment || "",
     amount:
       initial.amount === undefined || initial.amount === null
@@ -654,6 +661,7 @@ const ExpenseModal = ({
       title,
       description: formData.description.trim(),
       category: formData.category || "Other",
+      subcategory: formData.subcategory,
       segment: formData.segment,
       amount,
       paidTo,
@@ -1039,7 +1047,7 @@ const ExpenseModal = ({
                 </span>
               </div>
             <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
-            <div className="relative">
+            <div className="relative col-span-2">
               <label className="mb-1.5 block text-sm font-medium text-gray-700">
                 Segment <span className="text-rose-500">*</span>
               </label>
@@ -1156,6 +1164,33 @@ const ExpenseModal = ({
                   })()}
                 </div>
               ) : null}
+            </div>
+            <div className="relative">
+              <label className="mb-1.5 block text-sm font-medium text-gray-700">
+                Subcategory
+              </label>
+              <Tag
+                size={15}
+                className="pointer-events-none absolute left-3 top-[2.35rem] text-slate-400"
+              />
+              <select
+                name="subcategory"
+                value={formData.subcategory}
+                onChange={handleChange}
+                disabled={isView}
+                className={`${fieldClass} appearance-none pl-9 pr-8`}
+              >
+                <option value="">Select subcategory</option>
+                {SUBCATEGORY_OPTIONS.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                size={14}
+                className="pointer-events-none absolute right-3 top-[2.4rem] text-slate-400"
+              />
             </div>
             </div>
             </section>

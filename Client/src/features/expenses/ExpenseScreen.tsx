@@ -288,6 +288,7 @@ type ExpenseRow = {
   expenseCode: string;
   title: string;
   category: ExpenseCategory;
+  subcategory: string;
   segment: Segments;
   amount: number;
   paidAmount: number;
@@ -650,6 +651,9 @@ function mapExpenceToRow(item: any, index: number): ExpenseRow {
     expenseCode: String(item?.expenseCode || ""),
     title: String(item?.title || "").trim() || "Untitled expense",
     category: asCategory(item?.category),
+    subcategory: ["Utensils", "Appliances", "Others"].includes(String(item?.subcategory || ""))
+      ? String(item.subcategory)
+      : "",
     segment: asSegment(item?.segment ?? item?.segement),
     amount,
     paidAmount,
@@ -697,6 +701,7 @@ function rowToModalValues(row: ExpenseRow): ExpenseModalValues {
     title: row.title,
     description: row.notes,
     category: row.category,
+    subcategory: row.subcategory,
     segment: row.segment as any,
     amount: row.amount,
     paidTo: row.paidTo === "Unknown" ? "" : row.paidTo,
@@ -948,6 +953,7 @@ export default function ExpenseScreen() {
         {
           title: draft.title,
           category: draft.category || "Other",
+          subcategory: draft.subcategory || "",
           segment: draft.segment || "general",
           amount: draft.amount,
           paidTo: draft.paidTo,
@@ -2719,6 +2725,7 @@ export default function ExpenseScreen() {
             {
               title: expenseDraft.title,
               category: expenseDraft.category || "Other",
+              subcategory: expenseDraft.subcategory || "",
               segment: expenseDraft.segment || "general",
               amount: expenseDraft.amount,
               paidAmount,

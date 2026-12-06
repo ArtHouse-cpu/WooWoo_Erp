@@ -30,6 +30,12 @@ const expenceSchema = new mongoose.Schema(
       trim: true,
       default: 'Other',
     },
+    subcategory: {
+      type: String,
+      trim: true,
+      default: '',
+      enum: ['Utensils', 'Appliances', 'Others', ''],
+    },
     amount: {type: Number, required: true, min: 0},
     paidAmount: {type: Number, min: 0, default: 0},
     dueAmount: {type: Number, min: 0, default: 0},

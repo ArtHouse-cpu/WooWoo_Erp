@@ -316,6 +316,7 @@ export default function Vendor360Modal({
     note: "",
     paidAt: new Date().toISOString().slice(0, 10),
     purchaseIds: [] as string[],
+    expenseIds: [] as string[],
     documents: [] as {
       url: string;
       name: string;
@@ -412,6 +413,13 @@ export default function Vendor360Modal({
   );
 
   const openBills = (data?.purchases || []).filter((row) => row.dueAmount > 0);
+  const openExpenses = (data?.expenses || []).filter((row) => row.dueAmount > 0);
+  const purchaseBalance =
+    data?.summary?.purchaseDue ??
+    openBills.reduce((sum, row) => sum + row.dueAmount, 0);
+  const expenseBalance =
+    data?.summary?.expenseDue ??
+    openExpenses.reduce((sum, row) => sum + row.dueAmount, 0);
 
   const submitPayment = async () => {
     const amount = Number(form.amount);
@@ -423,10 +431,14 @@ export default function Vendor360Modal({
       );
       return;
     }
-    if (form.direction === "pay-out" && form.purchaseIds.length === 0) {
+    if (
+      form.direction === "pay-out" &&
+      form.purchaseIds.length === 0 &&
+      form.expenseIds.length === 0
+    ) {
       await Swal.fire(
-        "Select a purchase",
-        "Choose at least one open purchase for this payment.",
+        "Select a bill",
+        "Choose at least one open purchase or expense for this payment.",
         "warning",
       );
       return;
@@ -460,6 +472,8 @@ export default function Vendor360Modal({
         paidAt: form.paidAt,
         purchaseIds:
           form.direction === "pay-out" ? form.purchaseIds : undefined,
+        expenseIds:
+          form.direction === "pay-out" ? form.expenseIds : undefined,
         documents: form.documents,
         clientKey: crypto.randomUUID(),
       });
@@ -470,6 +484,7 @@ export default function Vendor360Modal({
         reference: "",
         note: "",
         purchaseIds: [],
+        expenseIds: [],
         documents: [],
       }));
       await load();
@@ -490,9 +505,13 @@ export default function Vendor360Modal({
     }
   };
 
-  const selectedDue = openBills
-    .filter((row) => form.purchaseIds.includes(row.id))
-    .reduce((sum, row) => sum + row.dueAmount, 0);
+  const selectedDue =
+    openBills
+      .filter((row) => form.purchaseIds.includes(row.id))
+      .reduce((sum, row) => sum + row.dueAmount, 0) +
+    openExpenses
+      .filter((row) => form.expenseIds.includes(row.id))
+      .reduce((sum, row) => sum + row.dueAmount, 0);
 
   const openPurchase = async (row: VendorBillRow) => {
     setBill(row);
@@ -633,6 +652,16 @@ export default function Vendor360Modal({
       iconBg: "bg-blue-100/90",
       iconColor: "text-blue-600",
       textColor: "text-blue-950",
+    },
+    {
+      label: "Total Expenses",
+      value: money(summary?.expenseTotal),
+      hint: `${money(summary?.expenseDue)} unpaid`,
+      icon: Receipt,
+      bg: "bg-gradient-to-br from-orange-50/90 via-amber-50/50 to-white border-orange-200/80",
+      iconBg: "bg-orange-100/90",
+      iconColor: "text-orange-600",
+      textColor: "text-orange-950",
     },
     {
       label: "Purchase Frequency",
@@ -1252,6 +1281,13 @@ export default function Vendor360Modal({
                             iconColor: "text-sky-600",
                           },
                           {
+                            label: "Expenses",
+                            value: money(summary?.expenseTotal),
+                            Icon: Receipt,
+                            iconBg: "bg-orange-100/80",
+                            iconColor: "text-orange-600",
+                          },
+                          {
                             label: "Returns",
                             value: money(summary?.returnTotal),
                             Icon: RotateCcw,
@@ -1833,6 +1869,24 @@ export default function Vendor360Modal({
               {profile?.name || vendor.name}
               {profile?.cspLabel ? ` · ${profile.cspLabel}` : ""}
             </p>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <div className="rounded-xl bg-slate-50 px-3 py-2">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                  Purchase balance
+                </p>
+                <p className="text-sm font-bold text-slate-900">
+                  {money(purchaseBalance)}
+                </p>
+              </div>
+              <div className="rounded-xl bg-slate-50 px-3 py-2">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                  Expense balance
+                </p>
+                <p className="text-sm font-bold text-slate-900">
+                  {money(expenseBalance)}
+                </p>
+              </div>
+            </div>
             <div className="mt-4 grid gap-3">
               <div className="grid grid-cols-3 gap-2">
                 {(
@@ -1872,6 +1926,8 @@ export default function Vendor360Modal({
                         direction: item.key,
                         purchaseIds:
                           item.key === "pay-out" ? current.purchaseIds : [],
+                        expenseIds:
+                          item.key === "pay-out" ? current.expenseIds : [],
                       }))
                     }
                     className={`rounded-xl px-2 py-2 text-xs font-bold transition-all duration-200 active:scale-95 cursor-pointer ${
@@ -1939,39 +1995,84 @@ export default function Vendor360Modal({
                 className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
               />
               {form.direction === "pay-out" ? (
-                <div className="max-h-40 space-y-2 overflow-y-auto rounded-xl border border-slate-200 p-2">
-                  {openBills.length === 0 ? (
-                    <p className="text-xs text-slate-500">No open purchases.</p>
-                  ) : null}
-                  {openBills.map((bill) => (
-                    <label
-                      key={bill.id}
-                      className="flex items-start gap-2 text-xs text-slate-700"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={form.purchaseIds.includes(bill.id)}
-                        onChange={(event) =>
-                          setForm((current) => ({
-                            ...current,
-                            purchaseIds: event.target.checked
-                              ? [...current.purchaseIds, bill.id]
-                              : current.purchaseIds.filter(
-                                  (id) => id !== bill.id,
-                                ),
-                          }))
-                        }
-                      />
-                      <span>
-                        <span className="font-semibold">
-                          {bill.invoiceNumber || "Bill"}
+                <div className="max-h-52 space-y-3 overflow-y-auto rounded-xl border border-slate-200 p-2">
+                  <div className="space-y-2">
+                    <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                      Pending purchases
+                    </p>
+                    {openBills.length === 0 ? (
+                      <p className="text-xs text-slate-500">No open purchases.</p>
+                    ) : null}
+                    {openBills.map((bill) => (
+                      <label
+                        key={bill.id}
+                        className="flex items-start gap-2 text-xs text-slate-700"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={form.purchaseIds.includes(bill.id)}
+                          onChange={(event) =>
+                            setForm((current) => ({
+                              ...current,
+                              purchaseIds: event.target.checked
+                                ? [...current.purchaseIds, bill.id]
+                                : current.purchaseIds.filter(
+                                    (id) => id !== bill.id,
+                                  ),
+                            }))
+                          }
+                        />
+                        <span>
+                          <span className="font-semibold">
+                            {bill.invoiceNumber || "Bill"}
+                          </span>
+                          {" · "}total {money(bill.amount)} · paid{" "}
+                          {money(bill.paidAmount)} · due {money(bill.dueAmount)} ·{" "}
+                          {bill.status}
                         </span>
-                        {" · "}total {money(bill.amount)} · paid{" "}
-                        {money(bill.paidAmount)} · due {money(bill.dueAmount)} ·{" "}
-                        {bill.status}
-                      </span>
-                    </label>
-                  ))}
+                      </label>
+                    ))}
+                  </div>
+                  <div className="space-y-2">
+                    <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                      Pending expenses
+                    </p>
+                    {openExpenses.length === 0 ? (
+                      <p className="text-xs text-slate-500">No open expenses.</p>
+                    ) : null}
+                    {openExpenses.map((expense) => (
+                      <label
+                        key={expense.id}
+                        className="flex items-start gap-2 text-xs text-slate-700"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={form.expenseIds.includes(expense.id)}
+                          onChange={(event) =>
+                            setForm((current) => ({
+                              ...current,
+                              expenseIds: event.target.checked
+                                ? [...current.expenseIds, expense.id]
+                                : current.expenseIds.filter(
+                                    (id) => id !== expense.id,
+                                  ),
+                            }))
+                          }
+                        />
+                        <span>
+                          <span className="font-semibold">
+                            {expense.expenseCode || expense.title || "Expense"}
+                          </span>
+                          {expense.title && expense.expenseCode
+                            ? ` · ${expense.title}`
+                            : ""}
+                          {" · "}total {money(expense.amount)} · paid{" "}
+                          {money(expense.paidAmount)} · due {money(expense.dueAmount)} ·{" "}
+                          {expense.status}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
                   <p className="text-[11px] text-slate-500">
                     Selected outstanding {money(selectedDue)}. The payment
                     cannot exceed this.

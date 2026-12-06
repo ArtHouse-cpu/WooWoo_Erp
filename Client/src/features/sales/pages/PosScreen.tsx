@@ -160,7 +160,7 @@ function getInvoiceCategories(raw: any): string[] {
 type InvoiceSegment = "All" | "Food" | "Space" | "Service" | "Membership" | "Store";
 
 const INVOICE_SEGMENTS: { key: InvoiceSegment; label: string }[] = [
-  { key: "All", label: "All segments" },
+  { key: "All", label: "All" },
   { key: "Food", label: "Food" },
   { key: "Space", label: "Space" },
   { key: "Service", label: "Service" },
@@ -197,6 +197,34 @@ function multiPaymentRows(raw: any) {
     { label: "Wallet", amount: Number(pb.wallet || 0) },
   ].filter((row) => row.amount > 0);
 }
+
+function paymentSplitRows(raw: any, mode: string, fallbackAmount: number) {
+  const split = multiPaymentRows(raw);
+  if (split.length > 0) return split;
+  const amount = Number(raw?.paymentBreakdown?.paidAmount) || Number(fallbackAmount) || 0;
+  if (amount <= 0) return [];
+  return [{ label: mode || "Payment", amount }];
+}
+
+function paymentReceivedBy(raw: any, fallback?: string) {
+  const history = Array.isArray(raw?.paymentHistory) ? raw.paymentHistory : [];
+  const names = [
+    ...new Set(
+      history
+        .map((payment: any) => String(payment?.receivedBy || "").trim())
+        .filter(Boolean),
+    ),
+  ];
+  if (names.length > 0) return names.join(", ");
+  const created = String(raw?.createdBy?.m_staff_name || "").trim();
+  if (created) return created;
+  const sales = String(raw?.salesPersonName || "").trim();
+  if (sales) return sales;
+  const owner = String(fallback || "").trim();
+  return owner && owner !== "System" ? owner : "—";
+}
+
+const PAYMENT_MODAL_MODES = new Set(["Cash", "UPI", "Card", "Wallet", "Multi"]);
 
 function invoiceMatchesSegment(raw: any, segment: InvoiceSegment) {
   if (segment === "All") return true;
@@ -1150,7 +1178,6 @@ export default function PosScreen() {
 
         {/* B. Summary Card: Date filter above Total Amount & Pending box */}
         <div className="rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-xs">
-          {/* Row 1: Total Sales (Left, prominent) & Date Filter (Right, compact) */}
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-baseline gap-1.5 text-left">
               <span className="text-xs font-semibold text-slate-500">Total Sales:</span>
@@ -1380,7 +1407,7 @@ export default function PosScreen() {
           >
             {INVOICE_SEGMENTS.map((segment) => (
               <option key={segment.key} value={segment.key}>
-                {segment.key === "All" ? "Segment" : segment.label}
+                {segment.key === "All" ? "All" : segment.label}
               </option>
             ))}
           </select>
@@ -1488,7 +1515,7 @@ export default function PosScreen() {
                         <span className="text-xs font-medium text-slate-500">
                           {row.bill}
                         </span>
-                        {row.mode === "Multi" ? (
+                        {PAYMENT_MODAL_MODES.has(row.mode) ? (
                           <button
                             type="button"
                             onClick={(event) => {
@@ -1497,7 +1524,7 @@ export default function PosScreen() {
                             }}
                             className="inline-flex items-center rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-blue-700 ring-1 ring-inset ring-blue-200"
                           >
-                            Multi
+                            {row.mode}
                           </button>
                         ) : (
                           <span className="inline-flex items-center rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-slate-600">
@@ -1669,7 +1696,7 @@ export default function PosScreen() {
         {/* Mobile Filter Modal */}
         {multiBreakdownRow && (
           <div
-            className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-3 sm:items-center md:hidden"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 md:hidden"
             onClick={() => setMultiBreakdownRow(null)}
           >
             <div
@@ -1690,20 +1717,48 @@ export default function PosScreen() {
                   <XCircle size={18} />
                 </button>
               </div>
-              <div className="mt-3 space-y-2">
-                {multiPaymentRows(multiBreakdownRow.raw).length === 0 ? (
-                  <p className="text-xs text-slate-500">No split amounts were saved for this bill.</p>
-                ) : (
-                  multiPaymentRows(multiBreakdownRow.raw).map((part) => (
-                    <div key={part.label} className="flex items-center justify-between text-sm">
-                      <span className="text-slate-600">{part.label}</span>
-                      <span className="font-semibold text-slate-900">
-                        ₹{part.amount.toLocaleString("en-IN")}
-                      </span>
+              {(() => {
+                const parts = paymentSplitRows(
+                  multiBreakdownRow.raw,
+                  multiBreakdownRow.mode,
+                  multiBreakdownRow.amount,
+                );
+                const total = parts.reduce((sum, part) => sum + part.amount, 0);
+                const receivedBy = paymentReceivedBy(
+                  multiBreakdownRow.raw,
+                  multiBreakdownRow.owner,
+                );
+                return (
+                  <>
+                    <div className="mt-3 space-y-2">
+                      {parts.length === 0 ? (
+                        <p className="text-xs text-slate-500">No payment amounts were saved for this bill.</p>
+                      ) : (
+                        parts.map((part) => (
+                          <div key={part.label} className="flex items-center justify-between text-sm">
+                            <span className="text-slate-600">{part.label}</span>
+                            <span className="font-semibold text-slate-900">
+                              ₹{part.amount.toLocaleString("en-IN")}
+                            </span>
+                          </div>
+                        ))
+                      )}
                     </div>
-                  ))
-                )}
-              </div>
+                    <div className="mt-3 space-y-1.5 border-t border-slate-100 pt-3 text-sm">
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-slate-700">Total collected</span>
+                        <span className="font-bold text-slate-900">
+                          ₹{total.toLocaleString("en-IN")}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-slate-500">Received by</span>
+                        <span className="truncate font-semibold text-slate-900">{receivedBy}</span>
+                      </div>
+                    </div>
+                  </>
+                );
+              })()}
             </div>
           </div>
         )}
