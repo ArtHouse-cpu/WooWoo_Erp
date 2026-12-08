@@ -8,8 +8,9 @@ export type DatePreset =
   | "lastWeek"
   | "month"
   | "lastMonth"
-  | "year"
+  | "month"
   | "lastYear"
+  | "thisYear"
   | "custom";
 
 export const DATE_PRESET_OPTIONS: { value: DatePreset; label: string }[] = [
@@ -20,7 +21,7 @@ export const DATE_PRESET_OPTIONS: { value: DatePreset; label: string }[] = [
   { value: "lastWeek", label: "Last Week" },
   { value: "month", label: "This Month" },
   { value: "lastMonth", label: "Last Month" },
-  { value: "year", label: "This Year" },
+  { value: "thisYear", label: "This Year" },
   { value: "lastYear", label: "Last Year" },
   { value: "custom", label: "Custom Range" },
 ];
@@ -34,6 +35,8 @@ export const SALES_DATE_PRESET_OPTIONS: { value: DatePreset; label: string }[] =
     { value: "lastWeek", label: "Last Week" },
     { value: "month", label: "This Month" },
     { value: "lastMonth", label: "Last Month" },
+    { value: "thisYear", label: "This Year" },
+    { value: "lastYear", label: "Last Year" },
     { value: "custom", label: "Custom Date" },
   ];
 
@@ -49,7 +52,10 @@ export function getTodayYmd(): string {
   return toDateYmd(new Date());
 }
 
-export function rangeForPreset(preset: DatePreset): { from: string; to: string } {
+export function rangeForPreset(preset: DatePreset): {
+  from: string;
+  to: string;
+} {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
@@ -86,7 +92,7 @@ export function rangeForPreset(preset: DatePreset): { from: string; to: string }
     const end = new Date(today.getFullYear(), today.getMonth(), 0);
     return { from: toDateYmd(start), to: toDateYmd(end) };
   }
-  if (preset === "year") {
+  if (preset === "thisYear") {
     const start = new Date(today.getFullYear(), 0, 1);
     return { from: toDateYmd(start), to: toDateYmd(today) };
   }

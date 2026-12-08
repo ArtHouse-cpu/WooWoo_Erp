@@ -87,6 +87,23 @@ export const ExclusiveMultipleDatesSummaryCard: React.FC<
     Number(hourlyRate) || 0,
   );
 
+  const rateForSlot = (slot: MultiDateSlot) => {
+    if (slot.unitPrice != null && Number.isFinite(Number(slot.unitPrice))) {
+      return Math.max(0, Number(slot.unitPrice));
+    }
+    return safeHourlyRate;
+  };
+
+  const dayLabel = (slot: MultiDateSlot) => {
+    if (slot.dayType === "Weekday" || slot.dayType === "Weekend") return slot.dayType;
+    const match = String(slot.date || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!match) return "";
+    const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    if (Number.isNaN(date.getTime())) return "";
+    const day = date.getDay();
+    return day === 0 || day === 6 ? "Weekend" : "Weekday";
+  };
+
   const safeDiscount = Math.max(
     0,
     Number(discountAmount) || 0,
@@ -124,15 +141,8 @@ export const ExclusiveMultipleDatesSummaryCard: React.FC<
       return bookedSpaces.reduce((sum, space) => sum + Number(space.lineTotal || 0), 0);
     }
     return slots.reduce((total, slot) => {
-      const duration =
-        Number(slot.duration) || 1;
-
-      return (
-        total +
-        safeHourlyRate *
-          duration *
-          safeQty
-      );
+      const duration = Number(slot.duration) || 1;
+      return total + rateForSlot(slot) * duration * safeQty;
     }, 0);
   }, [bookedSpaces, slots, safeHourlyRate, safeQty]);
 
@@ -270,10 +280,30 @@ export const ExclusiveMultipleDatesSummaryCard: React.FC<
 
           {/* Hourly Rate */}
 
-          <div className="shrink-0 self-start">
-            <span className="rounded-lg bg-indigo-50 px-2 py-1 text-xs font-bold text-indigo-600">
-              ₹{safeHourlyRate.toLocaleString("en-IN")} / hr
-            </span>
+          <div className="shrink-0 self-start text-right">
+            {(() => {
+              const weekdayRate = slots.find((slot) => dayLabel(slot) === "Weekday");
+              const weekendRate = slots.find((slot) => dayLabel(slot) === "Weekend");
+              const weekday = weekdayRate ? rateForSlot(weekdayRate) : null;
+              const weekend = weekendRate ? rateForSlot(weekendRate) : null;
+              if (weekday != null && weekend != null && weekday !== weekend) {
+                return (
+                  <span className="inline-flex flex-col items-end gap-1">
+                    <span className="rounded-lg bg-indigo-50 px-2 py-1 text-[11px] font-bold text-indigo-600">
+                      Weekday ₹{weekday.toLocaleString("en-IN")} / hr
+                    </span>
+                    <span className="rounded-lg bg-amber-50 px-2 py-1 text-[11px] font-bold text-amber-700">
+                      Weekend ₹{weekend.toLocaleString("en-IN")} / hr
+                    </span>
+                  </span>
+                );
+              }
+              return (
+                <span className="rounded-lg bg-indigo-50 px-2 py-1 text-xs font-bold text-indigo-600">
+                  ₹{safeHourlyRate.toLocaleString("en-IN")} / hr
+                </span>
+              );
+            })()}
           </div>
 
         </div>
@@ -415,9 +445,11 @@ export const ExclusiveMultipleDatesSummaryCard: React.FC<
                 {slots.map((slot) => {
                   const duration =
                     Number(slot.duration) || 1;
+                  const hourly = rateForSlot(slot);
+                  const kind = dayLabel(slot);
 
                   const rowCharge =
-                    safeHourlyRate *
+                    hourly *
                     duration *
                     safeQty;
 
@@ -430,9 +462,10 @@ export const ExclusiveMultipleDatesSummaryCard: React.FC<
                       <span className="min-w-0 truncate">
                         {formatDateDisplay(
                           slot.date,
-                        )}{" "}
+                        )}
+                        {kind ? ` · ${kind}` : ""}{" "}
                         ({duration} hrs × ₹
-                        {safeHourlyRate.toLocaleString(
+                        {hourly.toLocaleString(
                           "en-IN",
                         )}
                         )

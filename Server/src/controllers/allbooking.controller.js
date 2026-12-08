@@ -415,6 +415,23 @@ const buildRecord = async body => {
   };
 };
 
+const refreshBookingStatuses = async docs => {
+  const now = new Date();
+  const ops = [];
+  for (const doc of docs) {
+    const next = computeBookingStatus(doc, now);
+    if (!next || next === doc.status) continue;
+    doc.status = next;
+    ops.push({
+      updateOne: {
+        filter: {_id: doc._id},
+        update: {$set: {status: next}},
+      },
+    });
+  }
+  if (ops.length) await AllBooking.bulkWrite(ops);
+};
+
 const sendValidation = (res, error) =>
   res.status(error.status || 400).json({
     success: false,
@@ -496,6 +513,7 @@ export const getAllBookings = async (req, res) => {
     }
 
     const docs = await AllBooking.find(query).sort({createdAt: -1}).lean();
+    await refreshBookingStatuses(docs);
     const phones = docs.map(doc => doc.customerPhone);
     const customers = await Customer.find({
       mobile: {$in: [...new Set(phones.map(last10).filter(value => value.length === 10))]},

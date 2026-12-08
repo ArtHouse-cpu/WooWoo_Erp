@@ -103,6 +103,8 @@ export type MultiDateSlot = {
   startTime: string;
   endTime: string;
   isCustom?: boolean;
+  unitPrice?: number;
+  dayType?: "Weekday" | "Weekend" | "";
 };
 
 export type BookingFormPayload = {
@@ -1423,6 +1425,18 @@ const CreateBookingDetailsModal = ({
       ? Number(selectedCard?.weekday?.price || 0)
       : Number(selectedCard?.weekend?.price || 0);
   const pricedSpace = appliedRate?.row || selectedSpace;
+  const pricedMultiDateSlots = useMemo(
+    () =>
+      multiDateSlots.map((slot) => {
+        const rate = selectedCard ? rateForCard(selectedCard, slot.date) : null;
+        return {
+          ...slot,
+          unitPrice: rate ? (rate.enabled ? rate.price : 0) : slot.unitPrice,
+          dayType: rate?.kind || slot.dayType || "",
+        };
+      }),
+    [multiDateSlots, selectedCard],
+  );
 
   const packageMultiplier = useMemo(() => {
     const base = planDurationInfo.baseCount || 1;
@@ -2443,7 +2457,7 @@ const CreateBookingDetailsModal = ({
       coworkingEndDate,
       duration: durationHours,
       timeSlot,
-      multiDateSlots,
+      multiDateSlots: pricedMultiDateSlots,
       isDurationPlan: isDuration,
       planDurationCount,
       durationUnit: planDurationInfo.unit,
@@ -2504,7 +2518,7 @@ const CreateBookingDetailsModal = ({
       lineTotal,
       spaceQty,
       dateMode,
-      multiDateSlots,
+      multiDateSlots: pricedMultiDateSlots,
       durationCount: planDurationCount,
       durationUnit: planDurationInfo.unit,
       packageMultiplier,
@@ -2631,7 +2645,7 @@ const CreateBookingDetailsModal = ({
       coworkingEndDate,
       duration: durationHours,
       timeSlot,
-      multiDateSlots,
+      multiDateSlots: pricedMultiDateSlots,
       isDurationPlan: isDuration,
       planDurationCount,
       durationUnit: planDurationInfo.unit,
@@ -2692,7 +2706,7 @@ const CreateBookingDetailsModal = ({
       lineTotal,
       spaceQty,
       dateMode,
-      multiDateSlots,
+      multiDateSlots: pricedMultiDateSlots,
       durationCount: planDurationCount,
       durationUnit: planDurationInfo.unit,
       packageMultiplier,
@@ -2749,7 +2763,7 @@ const CreateBookingDetailsModal = ({
     <ExclusiveMultipleDatesSummaryCard
       space={pricedSpace || selectedSpace || null}
       spaceQty={spaceQty}
-      slots={multiDateSlots}
+      slots={pricedMultiDateSlots}
       hourlyRate={quotedUnitPrice}
       selectedServices={selectedServicesList}
       foods={selectedFoodsList}

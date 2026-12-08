@@ -1942,13 +1942,7 @@ export default function PosScreen() {
           </div>
         )}
       </div>
-
-      {/* ============================================================== */}
-      {/* DESKTOP VIEW (Visible only on desktop: screens >= md / 768px)  */}
-      {/* 100% Original unchanged desktop layout, table, and controls   */}
-      {/* ============================================================== */}
       <div className={cvpWidePageClass}>
-        {/* Header — create actions stay on desktop; mobile uses a cleaner scan layout */}
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <h1 className={cvpTitleClass}>
