@@ -69,36 +69,36 @@ export const COWORKING_PLANS = [
     id: 'day',
     name: '1 Day Pass',
     regularPrice: 399,
-    memberPrice: 319,
-    savings: 80,
+    memberPrice: 239,
+    savings: 160,
   },
   {
     id: 'weekly',
     name: 'Weekly Pass',
     regularPrice: 2599,
-    memberPrice: 2079,
-    savings: 520,
+    memberPrice: 1559,
+    savings: 1040,
   },
   {
     id: 'monthly',
     name: 'Monthly Pass',
     regularPrice: 7999,
-    memberPrice: 5999,
-    savings: 2000,
+    memberPrice: 4799,
+    savings: 3200,
   },
   {
     id: '3months',
     name: '3 Months Pass',
     regularPrice: 19999,
-    memberPrice: 13999,
-    savings: 6000,
+    memberPrice: 11999,
+    savings: 8000,
   },
   {
     id: '6months',
     name: '6 Months Pass',
     regularPrice: 39998,
-    memberPrice: 27999,
-    savings: 12000,
+    memberPrice: 23999,
+    savings: 15999,
   },
 ];
 
@@ -1365,7 +1365,7 @@ export function SpaceDetailsModal({
                   {/* Choose Your Plan Section */}
                   <div>
                     <h4 className="font-display font-black text-sm sm:text-base text-[#111111] mb-2.5">
-                      Choose Your Plan
+                      Choose Your Plan 
                     </h4>
                     <div className="rounded-2xl border border-purple-100 bg-white overflow-hidden shadow-xs">
                       {/* Table Header */}
@@ -1413,7 +1413,6 @@ export function SpaceDetailsModal({
 
                               {/* Prices with Selectable Bullets */}
                               <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-                                {/* Regular Price with Bullet */}
                                 <button
                                   type="button"
                                   onClick={e => {
