@@ -28,6 +28,7 @@ export interface RateCardPlan {
   popular?: boolean;
 }
 
+
 export const COWORKING_RATE_CARD_PLANS: RateCardPlan[] = [
   {
     id: 'day',
@@ -35,8 +36,8 @@ export const COWORKING_RATE_CARD_PLANS: RateCardPlan[] = [
     duration: 'Daily (1 Day)',
     billingCycle: 'daily',
     regularPrice: 399,
-    premiumPrice: 319,
-    savings: 80,
+    premiumPrice: 239,
+    savings: 160,
     description:
       'Daily access to flexible workstations, high-speed WiFi, hot beverages, and common creative amenities.',
     facilities: [
@@ -53,8 +54,8 @@ export const COWORKING_RATE_CARD_PLANS: RateCardPlan[] = [
     duration: 'Weekly (7 Days)',
     billingCycle: 'weekly',
     regularPrice: 2599,
-    premiumPrice: 2079,
-    savings: 520,
+    premiumPrice: 1559,
+    savings: 1040,
     description:
       '7-day unlimited access to modern coworking spaces, high-speed connectivity, and creative lounge perks.',
     facilities: [
@@ -71,8 +72,8 @@ export const COWORKING_RATE_CARD_PLANS: RateCardPlan[] = [
     duration: 'Monthly (30 Days)',
     billingCycle: 'monthly',
     regularPrice: 7999,
-    premiumPrice: 5999,
-    savings: 2000,
+    premiumPrice: 4799,
+    savings: 3200,
     popular: true,
     description:
       'Monthly flexi desk membership with 24/7 access, meeting room credits, and community benefits.',
@@ -90,8 +91,8 @@ export const COWORKING_RATE_CARD_PLANS: RateCardPlan[] = [
     duration: 'Quarterly (90 Days)',
     billingCycle: 'quarterly',
     regularPrice: 19999,
-    premiumPrice: 13999,
-    savings: 6000,
+    premiumPrice: 11999,
+    savings: 8000,
     description:
       'Quarterly dedicated workstation plan with storage locker, high-speed fiber internet, and boardroom booking credits.',
     facilities: [
@@ -108,8 +109,8 @@ export const COWORKING_RATE_CARD_PLANS: RateCardPlan[] = [
     duration: 'Semi-Annual (180 Days)',
     billingCycle: 'halfyearly',
     regularPrice: 39998,
-    premiumPrice: 27999,
-    savings: 11999,
+    premiumPrice: 23999,
+    savings: 15999,
     description:
       'Semi-annual premier pass with priority desk booking, team room access, printing credits, and exclusive discounts.',
     facilities: [
@@ -121,6 +122,7 @@ export const COWORKING_RATE_CARD_PLANS: RateCardPlan[] = [
     ],
   },
 ];
+
 
 const PRE_FILLED_WHATSAPP_MESSAGE =
   'Hi WooWoo Art House, I am interested in your coworking spaces. Please share more details about the available plans and pricing.';
@@ -332,7 +334,7 @@ export function CoworkingRateCardModal({
                                 )}
                               </span>
                               <span className="text-xs sm:text-sm font-black">
-                                ₹{formatInr(plan.regularPrice*0.6)}
+                                ₹{formatInr(plan.premiumPrice)}
                               </span>
                             </div>
                           </div>
