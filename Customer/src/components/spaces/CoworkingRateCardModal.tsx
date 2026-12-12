@@ -332,7 +332,7 @@ export function CoworkingRateCardModal({
                                 )}
                               </span>
                               <span className="text-xs sm:text-sm font-black">
-                                ₹{formatInr(plan.premiumPrice)}
+                                ₹{formatInr(plan.regularPrice*0.6)}
                               </span>
                             </div>
                           </div>
