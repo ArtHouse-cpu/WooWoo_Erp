@@ -156,6 +156,27 @@ const getActivityUpdateTemplateConfig = () => {
   };
 };
 
+/** Meta template `walletupdate` — sent when a wallet balance changes. */
+const getWalletUpdateTemplateConfig = () => {
+  const {phoneNumberId, accessToken, language} = getConfig();
+  const templateName = (
+    process.env.WHATSAPP_WALLET_UPDATE_TEMPLATE ||
+    'walletupdate'
+  ).trim();
+  const walletLanguage = (
+    process.env.WHATSAPP_WALLET_UPDATE_TEMPLATE_LANGUAGE ||
+    language ||
+    'en'
+  ).trim();
+
+  return {
+    phoneNumberId,
+    accessToken,
+    templateName,
+    language: walletLanguage,
+  };
+};
+
 /** Meta template `cspsaleupdate` — sent to the CSP owner when their product sells. */
 const getCspSaleUpdateTemplateConfig = () => {
   const {phoneNumberId, accessToken, language} = getConfig();
@@ -1125,6 +1146,104 @@ const formatActivityMembershipParam = label => {
       .replace(/\s+member$/i, '')
       .trim() || 'Guest'
   );
+};
+
+/**
+ * Meta template `walletupdate`.
+ *
+ * Dear {{1}},
+ * A transaction has been recorded in your Wallet.
+ * Transaction Amount: {{2}}₹{{3}}
+ * Updated Balance: ₹{{4}}
+ *
+ * {{1}} name, {{2}} + or -, {{3}} amount digits, {{4}} balance digits.
+ * View Details and Open Wallet are static website buttons, so they take no parameters.
+ */
+export const sendWalletUpdateWhatsApp = async ({
+  to,
+  name,
+  amount,
+  direction = 'credit',
+  balance,
+}) => {
+  const config = getWalletUpdateTemplateConfig();
+  const {phoneNumberId, accessToken, templateName, language} = config;
+  const customerName = String(name || 'Customer').trim() || 'Customer';
+  const sign = String(direction).toLowerCase() === 'debit' ? '-' : '+';
+  const bodyValues = [
+    customerName,
+    sign,
+    formatAmountPlain(amount),
+    formatAmountPlain(balance),
+  ];
+
+  if (!phoneNumberId || !accessToken) {
+    console.log(
+      `[WalletUpdate][WhatsApp stub] to=${to} template=${templateName} body=${JSON.stringify(bodyValues)}`,
+    );
+    return {channel: 'whatsapp-stub', delivered: false, templateName, bodyValues};
+  }
+
+  const recipient = toWhatsAppRecipient(to);
+  if (!recipient) {
+    return {
+      channel: 'whatsapp',
+      delivered: false,
+      error: 'Invalid mobile number for WhatsApp wallet update',
+    };
+  }
+
+  let lastError = null;
+  for (const lang of languageCandidates(language)) {
+    const result = await postTemplateMessage({
+      phoneNumberId,
+      accessToken,
+      payload: {
+        messaging_product: 'whatsapp',
+        recipient_type: 'individual',
+        to: recipient,
+        type: 'template',
+        template: {
+          name: templateName,
+          language: {code: lang},
+          components: [
+            {
+              type: 'body',
+              parameters: bodyValues.map(text => ({type: 'text', text})),
+            },
+          ],
+        },
+      },
+    });
+
+    if (result.ok) {
+      const messageId = result.json?.messages?.[0]?.id || null;
+      console.log(
+        `[WalletUpdate][WhatsApp] delivered to=${recipient} template=${templateName} lang=${lang} body=${JSON.stringify(bodyValues)} id=${messageId}`,
+      );
+      return {
+        channel: 'whatsapp',
+        delivered: true,
+        messageId,
+        templateName,
+        language: lang,
+        bodyValues,
+      };
+    }
+
+    lastError = result.json?.error || {message: result.raw, status: result.status};
+    const message = String(lastError.message || '');
+    if (lastError.code === 190 || /oauth|access token|authenticat/i.test(message)) break;
+    if (/language|template name|does not exist|not found/i.test(message)) continue;
+    break;
+  }
+
+  const metaMessage =
+    lastError?.error_user_msg ||
+    lastError?.message ||
+    'Unknown WhatsApp API error';
+  console.error('[WalletUpdate][WhatsApp] failed:', lastError);
+  return {channel: 'whatsapp', delivered: false, error: metaMessage, meta: lastError};
 };
 
 /**

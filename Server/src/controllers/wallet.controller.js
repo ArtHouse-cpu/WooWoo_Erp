@@ -9,6 +9,7 @@ import {
   resolveTwoBuckets,
   roundMoney,
 } from "../utils/walletBuckets.js";
+import {sendWalletUpdateWhatsApp} from "../modules/customer/services/whatsapp.service.js";
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -113,6 +114,27 @@ const persistWalletAndCustomer = async (wallet, fields) => {
   return wallet;
 };
 
+const notifyWalletUpdate = ({customer, wallet, direction, amount, balance}) => {
+  const phone =
+    String(customer?.whatsappNumber || "").trim() ||
+    String(customer?.mobile || "").trim() ||
+    String(wallet?.customerPhone || "").trim();
+  if (!phone) return;
+  const name =
+    String(customer?.name || "").trim() ||
+    String(wallet?.customerName || "").trim() ||
+    "Customer";
+  void sendWalletUpdateWhatsApp({
+    to: phone,
+    name,
+    amount,
+    direction,
+    balance,
+  }).catch((error) => {
+    console.error("[WalletUpdate][WhatsApp] failed:", error?.message || error);
+  });
+};
+
 const resolveCustomer = async ({ customerId, customerPhone }) => {
   if (customerId && mongoose.Types.ObjectId.isValid(String(customerId))) {
     return Customer.findById(customerId);
@@ -182,7 +204,7 @@ const appendTransaction = async (
 
   const customer = await Customer.findById(wallet.customerId)
     .select(
-      "walletAmount closingBalance affiliateBalance cashbackBalance withdrawable nonWithdrawable",
+      "name mobile whatsappNumber walletAmount closingBalance affiliateBalance cashbackBalance withdrawable nonWithdrawable",
     )
     .lean();
   const buckets = resolveTwoBuckets(wallet, customer);
@@ -224,7 +246,15 @@ const appendTransaction = async (
     cashbackBalanceAfter: fields.nonWithdrawable,
   });
 
-  return persistWalletAndCustomer(wallet, fields);
+  const saved = await persistWalletAndCustomer(wallet, fields);
+  notifyWalletUpdate({
+    customer,
+    wallet: saved,
+    direction: "credit",
+    amount: numericAmount,
+    balance: fields.total,
+  });
+  return saved;
 };
 
 /**
@@ -247,7 +277,7 @@ const debitWalletForPurchase = async (
 
   const customer = await Customer.findById(wallet.customerId)
     .select(
-      "walletAmount closingBalance affiliateBalance cashbackBalance withdrawable nonWithdrawable",
+      "name mobile whatsappNumber walletAmount closingBalance affiliateBalance cashbackBalance withdrawable nonWithdrawable",
     )
     .lean();
   const buckets = resolveTwoBuckets(wallet, customer);
@@ -314,7 +344,15 @@ const debitWalletForPurchase = async (
     cashbackBalanceAfter: fields.nonWithdrawable,
   });
 
-  return persistWalletAndCustomer(wallet, fields);
+  const saved = await persistWalletAndCustomer(wallet, fields);
+  notifyWalletUpdate({
+    customer,
+    wallet: saved,
+    direction: "debit",
+    amount: totalAmount,
+    balance: fields.total,
+  });
+  return saved;
 };
 
 const getWallets = async (req, res) => {

@@ -22,7 +22,7 @@ import {creditInviteReward} from './referral.service.js';
 import Wallet from '../../../models/wallet.model.js';
 import {creditPlanPurchaseCashback} from '../../../controllers/subscription.controller.js';
 import {ensureSubscriptionForMembership} from '../../../services/subscriptionFromMembership.service.js';
-import {attachMembershipExpiry} from '../../../services/membershipEligibility.service.js';
+import {attachMembershipExpiry, subscriptionGrantsMembership} from '../../../services/membershipEligibility.service.js';
 import {
   generateAccessToken,
   createRefreshToken,
@@ -219,8 +219,9 @@ export const enrichCustomerProfile = async customerSafe => {
       .select('membershipType membershipPlanId membershipId planId status repeatType endDate')
       .lean();
 
-    if (subs && subs.length > 0) {
-      const activeSub = subs[0];
+    const liveSubs = (subs || []).filter(subscriptionGrantsMembership);
+    if (liveSubs.length > 0) {
+      const activeSub = liveSubs[0];
       customerSafe.activeSubscription = activeSub;
       const subType = String(activeSub.membershipType || activeSub.planId || '').trim().toLowerCase();
       if (subType && subType !== 'none') {
@@ -265,11 +266,22 @@ export const enrichCustomerProfile = async customerSafe => {
     // ignore
   }
 
-  // 3. Attach membership expiry info
+  // 3. Attach membership expiry info. An expired or removed subscription
+  // is stored as membership type none, so the profile must not keep the old plan.
   try {
     await attachMembershipExpiry([customerSafe]);
   } catch {
     // ignore
+  }
+  const settledType = String(customerSafe.membershipType || '').trim().toLowerCase();
+  if (!settledType || settledType === 'none') {
+    customerSafe.membershipType = 'none';
+    customerSafe.membershipPlanId = null;
+    customerSafe.membershipPlan = null;
+    customerSafe.membershipPlanName = '';
+    customerSafe.membershipName = '';
+    customerSafe.activeMembership = null;
+    customerSafe.activeSubscription = null;
   }
 
   return customerSafe;

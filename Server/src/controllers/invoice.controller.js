@@ -532,7 +532,9 @@ const membershipBenefitTotal = ({items, membershipDiscount, cashbackTotal} = {})
 
 const rejectExpiredMembershipBenefits = async (res, customer, benefitArgs, previousArgs) => {
   if (!membershipBenefitsRequested(benefitArgs)) return false;
-  if (!(await isCustomerMembershipExpired(customer))) return false;
+  const membershipType = String(customer?.membershipType || '').trim().toLowerCase();
+  const noMembership = !customer || !membershipType || ['none', 'guest', 'new'].includes(membershipType);
+  if (!noMembership && !(await isCustomerMembershipExpired(customer))) return false;
   // An invoice that already has these benefits can be saved again.
   // A larger discount or cashback after expiry is refused.
   if (
@@ -544,7 +546,9 @@ const rejectExpiredMembershipBenefits = async (res, customer, benefitArgs, previ
   res.status(400).json({
     success: false,
     code: 'MEMBERSHIP_EXPIRED',
-    message: MEMBERSHIP_EXPIRED_MESSAGE,
+    message: noMembership
+      ? 'This customer has no active membership. Membership discount, cashback, and other membership benefits cannot be applied.'
+      : MEMBERSHIP_EXPIRED_MESSAGE,
   });
   return true;
 };

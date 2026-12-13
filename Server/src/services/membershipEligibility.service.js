@@ -1,5 +1,7 @@
+import mongoose from 'mongoose';
 import Subscription from '../models/subscription.model.js';
 import Membership from '../models/membership.model.js';
+import Customer from '../models/customer.model.js';
 
 const last10 = value => {
   const digits = String(value || '').replace(/\D/g, '');
@@ -134,12 +136,135 @@ const verdictFromPurchase = (customer, plan) => {
   return {expired: end.getTime() < Date.now(), endDate: end};
 };
 
+const planIdOrNull = value => {
+  const id = String(value || '').trim();
+  return mongoose.Types.ObjectId.isValid(id) ? id : null;
+};
+
+/** A subscription still grants membership benefits. */
+export const subscriptionGrantsMembership = sub => {
+  const status = String(sub?.status || '').toLowerCase();
+  if (['cancelled', 'expired', 'draft', 'error'].includes(status)) return false;
+  if (String(sub?.repeatType || '') === 'lifetime') return true;
+  const end = endInstant(sub?.endDate || sub?.dueDate);
+  if (!end) return status === 'active' || status === 'completed';
+  return end.getTime() >= Date.now();
+};
+
+const chooseLiveSubscription = subs => {
+  const live = subs.filter(subscriptionGrantsMembership);
+  live.sort((a, b) => {
+    const aj = String(a.membershipType || '').includes('junior') ? 1 : 0;
+    const bj = String(b.membershipType || '').includes('junior') ? 1 : 0;
+    if (aj !== bj) return aj - bj;
+    const priority = (Number(b.priority) || 0) - (Number(a.priority) || 0);
+    if (priority) return priority;
+    const ae = endInstant(a.endDate || a.dueDate)?.getTime() || 0;
+    const be = endInstant(b.endDate || b.dueDate)?.getTime() || 0;
+    return be - ae;
+  });
+  return live[0] || null;
+};
+
+/**
+ * Point the customer at a still-active subscription, or clear the membership.
+ * Delete passes clearIfNoLive so removing the last subscription sets type to none
+ * even when an older purchase record is still on the customer.
+ */
+export const syncCustomerMembership = async (phone, {clearIfNoLive = false} = {}) => {
+  const ten = last10(phone);
+  if (!ten) return null;
+  const variants = phoneVariants(ten);
+  const subs = await Subscription.find({
+    customerPhone: {$in: variants},
+    status: {$nin: ['cancelled']},
+  })
+    .select('membershipType membershipPlanId membershipId planId status repeatType endDate dueDate priority')
+    .lean();
+
+  const expireIds = subs
+    .filter(sub => {
+      const status = String(sub.status || '').toLowerCase();
+      return !subscriptionGrantsMembership(sub) && !['expired', 'draft', 'error'].includes(status);
+    })
+    .map(sub => sub._id);
+  if (expireIds.length) {
+    await Subscription.updateMany({_id: {$in: expireIds}}, {$set: {status: 'expired'}});
+  }
+
+  const chosen = chooseLiveSubscription(subs);
+  let nextType = 'none';
+  let nextPlan = null;
+  let nextPriority = 0;
+  if (chosen) {
+    nextType = String(chosen.membershipType || chosen.planId || 'none').trim().toLowerCase() || 'none';
+    nextPlan = planIdOrNull(chosen.membershipId) || planIdOrNull(chosen.membershipPlanId);
+    nextPriority = Math.max(0, Number(chosen.priority) || 0);
+  }
+
+  const customers = await Customer.find({
+    mobile: {$in: variants},
+    isDeleted: {$ne: true},
+  }).select('membershipType membershipPlanId priority membershipPurchase mobile');
+
+  const hasDeadSub = subs.some(sub => !subscriptionGrantsMembership(sub));
+  let cleared = false;
+
+  if (!chosen && !clearIfNoLive && !hasDeadSub) {
+    for (const customer of customers) {
+      if (!hasMembership(customer)) continue;
+      const plans = await loadPlans([customer]);
+      if (!verdictFromPurchase(customer, planFor(customer, plans)).expired) continue;
+      await Customer.updateOne(
+        {_id: customer._id},
+        {$set: {membershipType: 'none', membershipPlanId: null, priority: 0}},
+      );
+      cleared = true;
+    }
+    return cleared
+      ? {membershipType: 'none', membershipPlanId: null, priority: 0, cleared: true}
+      : null;
+  }
+
+  if (!chosen) {
+    nextType = 'none';
+    nextPlan = null;
+    nextPriority = 0;
+    cleared = true;
+  }
+
+  for (const customer of customers) {
+    const sameType = String(customer.membershipType || '').toLowerCase() === nextType;
+    const samePlan = String(customer.membershipPlanId || '') === String(nextPlan || '');
+    const samePriority = Number(customer.priority) === nextPriority;
+    if (sameType && samePlan && samePriority) continue;
+    await Customer.updateOne(
+      {_id: customer._id},
+      {$set: {membershipType: nextType, membershipPlanId: nextPlan, priority: nextPriority}},
+    );
+  }
+
+  return {membershipType: nextType, membershipPlanId: nextPlan, priority: nextPriority, cleared};
+};
+
 /**
  * True only when the customer has a membership and its expiry date has passed.
  * Lifetime plans, and memberships with no date on record, are not treated as expired.
+ * An expired membership is stored as type none so later checkouts do not keep the benefits.
  */
 export const isCustomerMembershipExpired = async customer => {
   if (!customer || !hasMembership(customer)) return false;
+  const applied = await syncCustomerMembership(customer.mobile || customer.customerPhone);
+  if (applied?.membershipType === 'none') {
+    customer.membershipType = 'none';
+    customer.membershipPlanId = null;
+    return true;
+  }
+  if (applied?.membershipType && applied.membershipType !== 'none') {
+    customer.membershipType = applied.membershipType;
+    customer.membershipPlanId = applied.membershipPlanId;
+    return false;
+  }
   const [grouped, plans] = await Promise.all([
     loadSubsByPhone([customer]),
     loadPlans([customer]),
@@ -169,6 +294,15 @@ export const attachMembershipExpiry = async customers => {
     const verdict = fromSub.known ? fromSub : verdictFromPurchase(row, planFor(row, plans));
     row.membershipExpired = verdict.expired;
     row.membershipEndDate = verdict.endDate || null;
+    if (verdict.expired) {
+      const applied = await syncCustomerMembership(row.mobile, {clearIfNoLive: true});
+      if (applied) {
+        row.membershipType = applied.membershipType;
+        row.membershipPlanId = applied.membershipPlanId;
+        row.priority = applied.priority;
+        row.membershipExpired = applied.cleared || applied.membershipType === 'none';
+      }
+    }
   }
   return rows;
 };

@@ -21,6 +21,7 @@ import {
 } from './wallet.controller.js';
 import Invoice from '../models/invoice.model.js';
 import WhatsAppReminderLog from '../models/whatsappReminderLog.model.js';
+import {syncCustomerMembership, subscriptionGrantsMembership} from '../services/membershipEligibility.service.js';
 
 /** Credit fixed plan wallet cashback when membership is purchased (idempotent). */
 export const creditPlanPurchaseCashback = async ({
@@ -738,6 +739,19 @@ export const getSubscriptions = async (req, res) => {
       .limit(limit)
       .lean();
 
+    const stalePhones = new Set();
+    for (const sub of subscriptions) {
+      const status = String(sub.status || '').toLowerCase();
+      if (status === 'cancelled' || status === 'draft') continue;
+      if (subscriptionGrantsMembership(sub)) continue;
+      const phone = String(sub.customerPhone || '').replace(/\D/g, '').slice(-10);
+      if (phone) stalePhones.add(phone);
+      if (status !== 'expired' && status !== 'error') sub.status = 'expired';
+    }
+    for (const phone of stalePhones) {
+      await syncCustomerMembership(phone, {clearIfNoLive: true});
+    }
+
     return res.status(200).json({
       success: true,
       message: 'Subscriptions fetched successfully.',
@@ -1037,6 +1051,8 @@ export const updateSubscription = async (req, res) => {
       })();
     }
 
+    await syncCustomerMembership(subscription.customerPhone, {clearIfNoLive: true});
+
     return res.status(200).json({
       success: true,
       message: 'Subscription updated successfully.',
@@ -1062,6 +1078,8 @@ export const deleteSubscription = async (req, res) => {
     if (!deleted) {
       return res.status(404).json({success: false, message: 'Subscription not found.'});
     }
+
+    await syncCustomerMembership(deleted.customerPhone, {clearIfNoLive: true});
 
     return res.status(200).json({
       success: true,
