@@ -1059,6 +1059,8 @@ export type ExhibitionPassRecord = {
   _id: string;
   passcode: string;
   event: string;
+  /** Edition number. Passes created before numbering are exhibition 3. */
+  exhibitionNumber?: number;
   fullName: string;
   phone: string;
   age: number;
@@ -1085,6 +1087,7 @@ export type ExhibitionPassPersonPayload = {
   fullName: string;
   phone: string;
   age: number;
+  exhibtion
   gender: string;
   interests: string[];
 };

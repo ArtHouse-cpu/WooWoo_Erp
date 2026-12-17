@@ -4,7 +4,7 @@ import {QRCodeCanvas} from 'qrcode.react';
 import {CalendarDays, Clock3, MapPin, Sparkles, Ticket, Users} from 'lucide-react';
 import logo from '../../assets/woo_woo_art_house_logo.png';
 import mapsIcon from '../../assets/google_maps_icon.png';
-import {EXHIBITION_EVENT, passInterests, passQrValue, type EntryPass} from './entryPass';
+import {EXHIBITION_EVENT, editionFor, passInterests, passQrValue, type EntryPass} from './entryPass';
 
 /** Must match the surface behind the card so the perforation notches read as cut-outs. */
 export const PASS_NOTCH_COLOR = '#f3ece2';
@@ -60,6 +60,7 @@ type Props = {
 };
 
 export default function EntryPassCard({pass, ref}: Props) {
+  const edition = editionFor(pass.exhibitionNumber);
   return (
     <div
       ref={ref}
@@ -84,7 +85,7 @@ export default function EntryPassCard({pass, ref}: Props) {
         </div>
 
         <p className="relative mt-4 text-[10px] font-bold uppercase tracking-[0.25em] text-[#fdba74]">
-          {EXHIBITION_EVENT.edition}
+          {edition.edition}
         </p>
         <h3 className="relative mt-1 font-serif text-[26px] font-black leading-[0.95] tracking-tight">
           CREATIVE
@@ -115,7 +116,7 @@ export default function EntryPassCard({pass, ref}: Props) {
         </div>
 
         <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
-          <Detail icon={<CalendarDays size={10} />} label="Date" value={EXHIBITION_EVENT.dateLabel} />
+          <Detail icon={<CalendarDays size={10} />} label="Date" value={edition.dateLabel} />
           <Detail icon={<Clock3 size={10} />} label="Time" value={EXHIBITION_EVENT.timeLabel} />
         </div>
 

@@ -103,9 +103,11 @@ const resolveMembershipPriority = async ({
   if (membershipId && mongoose.Types.ObjectId.isValid(String(membershipId))) {
     query._id = membershipId;
   } else if (membershipPlanId) {
-    query.planId = String(membershipPlanId).trim().toLowerCase();
+    const planKey = String(membershipPlanId).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    query.planId = new RegExp(`^${planKey}$`, 'i');
   } else if (membershipType) {
-    query.planId = String(membershipType).trim().toLowerCase();
+    const planKey = String(membershipType).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    query.planId = new RegExp(`^${planKey}$`, 'i');
   }
   if (!Object.keys(query).length) return 0;
 
@@ -126,7 +128,10 @@ const getCustomerUpgradePriority = async customerPhone => {
     .lean();
 
   if (!customer) return 0;
-  if (isJuniorMembership(customer.membershipType)) return 0;
+  const type = String(customer.membershipType || '').trim().toLowerCase();
+  // A cleared membership can still have an old priority or plan id. That is not a current plan.
+  if (!type || type === 'none' || type === 'guest' || type === 'new') return 0;
+  if (isJuniorMembership(type)) return 0;
 
   const stored = Number(customer.priority ?? 0);
   if (Number.isFinite(stored) && stored > 0) return stored;
@@ -138,13 +143,12 @@ const getCustomerUpgradePriority = async customerPhone => {
     return Math.max(0, Number(plan?.priority ?? 0) || 0);
   }
 
-  const type = String(customer.membershipType || '').trim().toLowerCase();
-  if (type && type !== 'none') {
-    const plan = await Membership.findOne({planId: type}).select('priority').lean();
-    return Math.max(0, Number(plan?.priority ?? 0) || 0);
-  }
-
-  return 0;
+  const plan = await Membership.findOne({
+    planId: new RegExp(`^${type.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'),
+  })
+    .select('priority')
+    .lean();
+  return Math.max(0, Number(plan?.priority ?? 0) || 0);
 };
 
 /** Human-readable validity for WhatsApp `newmembership` {{3}}. */

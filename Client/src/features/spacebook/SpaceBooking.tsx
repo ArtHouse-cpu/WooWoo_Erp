@@ -1511,6 +1511,24 @@ const SpaceBook = () => {
           </Can>
         )}
 
+        {row.original.status !== "Draft" &&
+        row.original.status !== "Cancelled" &&
+        Number(row.original.dueAmount || 0) >= 1 ? (
+          <Can permission={PERMISSIONS.SPACE_BOOKING_UPDATE}>
+            <button
+              type="button"
+              className="flex h-8 items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2 text-xs font-semibold text-amber-800 shadow-2xs transition-all hover:bg-amber-100 active:scale-95"
+              title="Receive pending payment"
+              onClick={() =>
+                setBookingAction({ booking: row.original, view: "payment" })
+              }
+            >
+              <BadgeIndianRupee size={13} />
+              <span>Receive</span>
+            </button>
+          </Can>
+        ) : null}
+
         <button
           type="button"
           className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200/80 bg-white text-slate-600 shadow-2xs transition-all hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-600 active:scale-95"
@@ -2239,6 +2257,24 @@ const SpaceBook = () => {
                                   </button>
                                 </Can>
                               )}
+
+                              {!isDraft &&
+                              b.status !== "Cancelled" &&
+                              Number(b.dueAmount || 0) >= 1 ? (
+                                <Can permission={PERMISSIONS.SPACE_BOOKING_UPDATE}>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setActionMenuRowId(null);
+                                      setBookingAction({ booking: b, view: "payment" });
+                                    }}
+                                    className="flex w-full items-center gap-2 px-3 py-1.5 text-xs font-medium text-amber-800 hover:bg-amber-50 cursor-pointer"
+                                  >
+                                    <BadgeIndianRupee size={13} className="text-amber-600" />
+                                    <span>Receive</span>
+                                  </button>
+                                </Can>
+                              ) : null}
 
                               <Can permission={PERMISSIONS.SPACE_BOOKING_DELETE}>
                                 <button

@@ -21,6 +21,11 @@ import {
   LayoutDashboard,
   Calendar,
   Home,
+  Share2,
+  Copy,
+  Check,
+  Link2,
+  MessageCircle,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { CspJoinModal } from "./CspJoinModal";
@@ -36,6 +41,7 @@ import { cspProductApi, type CspProgramProduct } from "../../services/csp.servic
 import { authApi } from "../../services/auth.service";
 import type { WalletDashboard } from "../../types/auth";
 import Swal from "sweetalert2";
+import { toast } from "sonner";
 
 type ProgramsBottomSheetProps = {
   isOpen: boolean;
@@ -600,6 +606,7 @@ export function ProgramsBottomSheet({
   const [isJoinModalOpen, setIsJoinModalOpen] = useState(false);
   const [isHapJoinOpen, setIsHapJoinOpen] = useState(false);
   const [isCvpJoinOpen, setIsCvpJoinOpen] = useState(false);
+  const [cvpShareOpen, setCvpShareOpen] = useState(false);
   const [cvpApplication, setCvpApplication] = useState<CvpApplication | null>(null);
   const [cvpLoaded, setCvpLoaded] = useState(false);
   const [cspProducts, setCspProducts] = useState<CspProgramProduct[]>([]);
@@ -947,6 +954,17 @@ export function ProgramsBottomSheet({
                   </div>
                 </div>
 
+                <div className="flex shrink-0 items-center gap-2">
+                {activeTab === "cvp" ? (
+                  <button
+                    type="button"
+                    onClick={() => setCvpShareOpen(true)}
+                    aria-label="Share CVP"
+                    className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-[#111111] transition hover:bg-slate-50 cursor-pointer"
+                  >
+                    <Share2 className="h-4 w-4" strokeWidth={2.4} />
+                  </button>
+                ) : null}
                 {asPage || activeTab === "csp" || activeTab === "hap" || activeTab === "cvp" ? (
                   <button
                     type="button"
@@ -966,6 +984,7 @@ export function ProgramsBottomSheet({
                     <X className="h-4.5 w-4.5" strokeWidth={2.5} />
                   </button>
                 )}
+                </div>
               </div>
 
               {/* Sleek Program Category Pills: All -> CSP -> HAP -> CVP */}
@@ -1554,6 +1573,7 @@ export function ProgramsBottomSheet({
           }
         }}
       />
+      <CvpShareModal isOpen={cvpShareOpen} onClose={() => setCvpShareOpen(false)} />
       <CvpJoinModal
         isOpen={isCvpJoinOpen}
         onClose={() => setIsCvpJoinOpen(false)}
@@ -1568,5 +1588,153 @@ export function ProgramsBottomSheet({
         }}
       />
     </>
+  );
+}
+
+const cvpShareUrl = () =>
+  typeof window === "undefined" ? "/programs/cvp" : `${window.location.origin}/programs/cvp`;
+
+function CvpShareModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+  const [copied, setCopied] = useState(false);
+  const url = cvpShareUrl();
+  const shareText = `Join the Community Volunteering Program (CVP) at WooWoo Art House:\n${url}`;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, onClose]);
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      toast.success("Link copied");
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error("Could not copy the link");
+    }
+  };
+
+  const shareMore = async () => {
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({
+          title: "Community Volunteering Program",
+          text: shareText,
+          url,
+        });
+        onClose();
+        return;
+      } catch (error) {
+        if (error instanceof Error && error.name === "AbortError") return;
+      }
+    }
+    await copyLink();
+  };
+
+  return (
+    <AnimatePresence>
+      {isOpen ? (
+        <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:p-4">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={onClose}
+            className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs"
+          />
+          <motion.div
+            initial={{ y: "100%" }}
+            animate={{ y: 0 }}
+            exit={{ y: "100%" }}
+            transition={{ type: "spring", damping: 26, stiffness: 260 }}
+            className="relative z-10 w-full max-w-lg overflow-hidden rounded-t-[28px] border border-slate-100 bg-white text-left shadow-2xl sm:rounded-[28px]"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#ECFDF5] text-[#059669]">
+                  <Share2 className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-extrabold text-[#111111]">Share CVP</h3>
+                  <p className="text-xs font-semibold text-slate-500">Community Volunteering Program</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close share"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-4 px-5 py-4">
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-slate-500">Page link</label>
+                <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-[#F8FAFC] p-1.5">
+                  <Link2 className="ml-2 h-4 w-4 shrink-0 text-slate-400" />
+                  <input
+                    readOnly
+                    value={url}
+                    className="w-full truncate bg-transparent text-xs font-semibold text-slate-700 outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void copyLink()}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#059669] px-3 py-1.5 text-xs font-bold text-white"
+                  >
+                    {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                    {copied ? "Copied" : "Copy"}
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    window.open(
+                      `https://wa.me/?text=${encodeURIComponent(shareText)}`,
+                      "_blank",
+                      "noopener,noreferrer",
+                    )
+                  }
+                  className="flex min-h-[80px] flex-col items-center justify-center rounded-2xl border border-emerald-100 bg-[#F0FDF4] p-3"
+                >
+                  <MessageCircle className="mb-1.5 h-5 w-5 text-emerald-600" />
+                  <span className="text-xs font-bold text-emerald-700">WhatsApp</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void copyLink()}
+                  className="flex min-h-[80px] flex-col items-center justify-center rounded-2xl border border-blue-100 bg-[#EFF6FF] p-3"
+                >
+                  {copied ? (
+                    <Check className="mb-1.5 h-5 w-5 text-blue-600" />
+                  ) : (
+                    <Link2 className="mb-1.5 h-5 w-5 text-blue-600" />
+                  )}
+                  <span className="text-xs font-bold text-blue-700">{copied ? "Copied" : "Copy Link"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void shareMore()}
+                  className="flex min-h-[80px] flex-col items-center justify-center rounded-2xl border border-purple-100 bg-[#FAF5FF] p-3"
+                >
+                  <Sparkles className="mb-1.5 h-5 w-5 text-[#7C3AED]" />
+                  <span className="text-xs font-bold text-[#7C3AED]">More</span>
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        </div>
+      ) : null}
+    </AnimatePresence>
   );
 }

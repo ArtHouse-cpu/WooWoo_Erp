@@ -224,6 +224,69 @@ const formatTimeDisplay = timeStr => {
 
 const moneyValue = value => Math.round((Number(value) || 0) * 100) / 100;
 
+const receiptBucket = mode => {
+  const value = String(mode || '').toLowerCase();
+  if (value.includes('cash')) return 'cash';
+  if (value.includes('card')) return 'card';
+  if (value.includes('wallet')) return 'wallet';
+  return 'upi';
+};
+
+/**
+ * A receipt taken on the booking does not rewrite the invoice by itself.
+ * If the booking is ahead, bring the invoice up so the list does not fall back to Partial.
+ */
+const catchUpInvoiceFromBooking = async (booking, invoice) => {
+  const invoicePaid = moneyValue(invoice.paymentBreakdown?.paidAmount);
+  const bookingPaid = moneyValue(booking.paidAmount);
+  if (!(bookingPaid > invoicePaid + 0.009)) return invoice;
+  const extra = money(bookingPaid - invoicePaid);
+  const total = moneyValue(invoice.grandTotal || booking.grandTotal);
+  const dueRaw = money(Math.max(0, total - bookingPaid));
+  const due = dueRaw < 1 ? 0 : dueRaw;
+  const settledPaid = due === 0 ? total : bookingPaid;
+  const breakdown = invoice.paymentBreakdown || {};
+  const bucket = receiptBucket(booking.paymentMode);
+  const nextBreakdown = {
+    cash: moneyValue(breakdown.cash),
+    upi: moneyValue(breakdown.upi),
+    card: moneyValue(breakdown.card),
+    wallet: moneyValue(breakdown.wallet),
+    paidAmount: settledPaid,
+    dueAmount: due,
+    changeAmount: moneyValue(breakdown.changeAmount),
+  };
+  nextBreakdown[bucket] = money(nextBreakdown[bucket] + extra);
+  const paymentStatus = due === 0 ? 'full' : settledPaid > 0 ? 'partial' : 'due';
+  const lastPayment = Array.isArray(booking.payments)
+    ? [...booking.payments].reverse().find(row => row?.kind === 'payment')
+    : null;
+  await Invoice.updateOne(
+    {_id: invoice._id, pendingAmount: invoice.pendingAmount},
+    {
+      $set: {
+        pendingAmount: due,
+        paymentStatus,
+        mode: booking.paymentMode || invoice.mode,
+        paymentBreakdown: nextBreakdown,
+      },
+      $push: {
+        paymentHistory: {
+          date: lastPayment?.createdAt || new Date(),
+          amount: extra,
+          mode: booking.paymentMode || lastPayment?.mode || 'UPI',
+          receivedBy: lastPayment?.createdBy?.m_staff_name || 'Booking receipt',
+        },
+      },
+    },
+  );
+  invoice.pendingAmount = due;
+  invoice.paymentStatus = paymentStatus;
+  invoice.paymentBreakdown = nextBreakdown;
+  if (booking.paymentMode) invoice.mode = booking.paymentMode;
+  return invoice;
+};
+
 /** Booking details follow the linked invoice after a due payment is received. */
 const applyLinkedInvoicePayments = async bookings => {
   const list = Array.isArray(bookings) ? bookings : [];
@@ -253,6 +316,7 @@ const applyLinkedInvoicePayments = async bookings => {
       byId.get(String(booking.invoiceId || '')) ||
       byCode.get(String(booking.invoiceCode || ''));
     if (!invoice) continue;
+    await catchUpInvoiceFromBooking(booking, invoice);
     const paid = moneyValue(invoice.paymentBreakdown?.paidAmount);
     const dueRaw = moneyValue(
       invoice.pendingAmount ?? invoice.paymentBreakdown?.dueAmount ?? 0,

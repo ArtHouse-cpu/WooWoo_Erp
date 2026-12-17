@@ -3,7 +3,7 @@ import {createPortal} from 'react-dom';
 import {toast} from 'sonner';
 import {CheckCircle2, Download, FileDown, ImageDown, Loader2, Plus, Printer, X} from 'lucide-react';
 import EntryPassCard, {PASS_NOTCH_COLOR} from './EntryPassCard';
-import {EXHIBITION_EVENT, type EntryPass} from './entryPass';
+import {editionFor, type EntryPass} from './entryPass';
 
 const PDF_PASS_WIDTH_MM = 90;
 const PDF_MARGIN_MM = 8;
@@ -151,7 +151,8 @@ export default function EntryPassPreviewModal({open, passes, onClose, onNewReque
             </h2>
             <p className="mx-auto mt-1 max-w-md text-sm text-[#78716c]">
               Show {multiple ? 'each pass' : 'this pass'} at the entrance of the{' '}
-              {EXHIBITION_EVENT.name} on {EXHIBITION_EVENT.dateLabel}. They're also saved on
+              {editionFor(passes[0]?.exhibitionNumber).name} on{' '}
+              {editionFor(passes[0]?.exhibitionNumber).dateLabel}. They're also saved on
               this device.
             </p>
 

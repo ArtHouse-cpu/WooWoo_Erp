@@ -86,10 +86,11 @@ export const getListedPlanPrice = membership => {
 };
 
 export const getMembershipPlanByPlanId = async planId => {
-  const normalized = String(planId || '').trim().toLowerCase();
+  const normalized = String(planId || '').trim();
   if (!normalized) return null;
+  const exact = normalized.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return Membership.findOne({
-    planId: normalized,
+    planId: new RegExp(`^${exact}$`, 'i'),
     status: 'Active',
   }).lean();
 };

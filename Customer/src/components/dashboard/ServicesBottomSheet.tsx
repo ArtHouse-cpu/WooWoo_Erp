@@ -1,5 +1,6 @@
-import {useState, useRef, useMemo} from 'react';
+import {useEffect, useState, useRef, useMemo} from 'react';
 import {useNavigate} from 'react-router-dom';
+import axios from 'axios';
 import {
   X,
   Calendar,
@@ -16,7 +17,7 @@ import {
 } from 'lucide-react';
 import {motion, AnimatePresence} from 'framer-motion';
 import {ServiceQueryModal, type ServiceTypeCategory} from './ServiceQueryModal';
-import {ActivitiesCatalogueModal} from './ActivitiesCatalogueModal';
+import {fetchCustomerServices, type CustomerService} from '../../services/service.service';
 
 type ServicesBottomSheetProps = {
   isOpen: boolean;
@@ -28,9 +29,31 @@ type TabId = 'creative-events' | 'classes' | 'photo-framing' | 'activities';
 type ServiceItem = {
   id: string;
   title: string;
-  image: string;
+  image: string | null;
   mediaType: 'video' | 'image';
 };
+
+const VIDEO_URL = /\.(mp4|webm|mov|m4v)(\?|$)/i;
+
+function tabForService(service: CustomerService): TabId {
+  const text = `${service.name} ${service.category} ${service.subCategory}`.toLowerCase();
+  if (/fram/.test(text)) return 'photo-framing';
+  if (/\bclass|\bcourse|\blesson/.test(text)) return 'classes';
+  if (/paint|potter|clay|resin|mosaic|activit|calligraphy|macrame/.test(text)) {
+    return 'activities';
+  }
+  return 'creative-events';
+}
+
+function toServiceItem(service: CustomerService): ServiceItem {
+  const image = service.imageUrl || service.images[0] || null;
+  return {
+    id: service._id,
+    title: service.name,
+    image,
+    mediaType: image && VIDEO_URL.test(image) ? 'video' : 'image',
+  };
+}
 
 export function ServicesBottomSheet({isOpen, onClose}: ServicesBottomSheetProps) {
   const navigate = useNavigate();
@@ -38,8 +61,6 @@ export function ServicesBottomSheet({isOpen, onClose}: ServicesBottomSheetProps)
   const [activeDot, setActiveDot] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [isQueryModalOpen, setIsQueryModalOpen] = useState(false);
-  const [isCatalogueModalOpen, setIsCatalogueModalOpen] = useState(false);
-  const [selectedActivityId, setSelectedActivityId] = useState<string | undefined>(undefined);
   const [selectedServiceForQuery, setSelectedServiceForQuery] = useState<{
     category: ServiceTypeCategory;
     name: string;
@@ -47,6 +68,8 @@ export function ServicesBottomSheet({isOpen, onClose}: ServicesBottomSheetProps)
     category: 'birthday',
     name: '',
   });
+  const [catalogue, setCatalogue] = useState<CustomerService[]>([]);
+  const [servicesLoading, setServicesLoading] = useState(false);
 
   const openQueryModal = (name = '', cat?: ServiceTypeCategory) => {
     const category: ServiceTypeCategory =
@@ -67,166 +90,39 @@ export function ServicesBottomSheet({isOpen, onClose}: ServicesBottomSheetProps)
     {id: 'activities' as TabId, label: 'Activities', icon: Palette},
   ];
 
-  const creativeEventsServices: ServiceItem[] = [
-    {
-      id: '1',
-      title: 'Flower Arrangement Workshop',
-      image: 'https://images.unsplash.com/photo-1561181286-d3fee7d55364?auto=format&fit=crop&w=300&q=80',
-      mediaType: 'video',
-    },
-    {
-      id: '2',
-      title: 'Live Painting Session',
-      image: 'https://images.unsplash.com/photo-1460661419201-fd4cecdf8a8b?auto=format&fit=crop&w=300&q=80',
-      mediaType: 'video',
-    },
-    {
-      id: '3',
-      title: 'Pottery Making Workshop',
-      image: 'https://images.unsplash.com/photo-1565192647048-f997ded87958?auto=format&fit=crop&w=300&q=80',
-      mediaType: 'video',
-    },
-    {
-      id: '4',
-      title: 'Acrylic Painting Workshop',
-      image: 'https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=300&q=80',
-      mediaType: 'image',
-    },
-    {
-      id: '5',
-      title: 'Calligraphy Workshop',
-      image: 'https://images.unsplash.com/photo-1506784983877-45594efa4cbe?auto=format&fit=crop&w=300&q=80',
-      mediaType: 'image',
-    },
-    {
-      id: '6',
-      title: 'Macrame Wall Hanging Workshop',
-      image: 'https://images.unsplash.com/photo-1528459801416-a9e53bbf4e17?auto=format&fit=crop&w=300&q=80',
-      mediaType: 'image',
-    },
-    {
-      id: '7',
-      title: 'Art Exhibition Showcase',
-      image: 'https://images.unsplash.com/photo-1499783300057-475a43b27b6a?auto=format&fit=crop&w=300&q=80',
-      mediaType: 'video',
-    },
-    {
-      id: '8',
-      title: 'Portrait Photography Workshop',
-      image: 'https://images.unsplash.com/photo-1452587925148-ce544e77e70d?auto=format&fit=crop&w=300&q=80',
-      mediaType: 'image',
-    },
-  ];
+  useEffect(() => {
+    if (!isOpen) return;
+    const controller = new AbortController();
+    setServicesLoading(true);
+    fetchCustomerServices('', controller.signal)
+      .then(rows => {
+        if (!controller.signal.aborted) setCatalogue(rows);
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted || axios.isCancel(error)) return;
+        setCatalogue([]);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setServicesLoading(false);
+      });
+    return () => controller.abort();
+  }, [isOpen]);
 
-  const servicesMap: Record<TabId, ServiceItem[]> = {
-    'creative-events': creativeEventsServices,
-    'classes': [
-      {
-        id: 'c1',
-        title: 'Beginners Pottery Wheel Course',
-        image: 'https://images.unsplash.com/photo-1565192647048-f997ded87958?auto=format&fit=crop&w=300&q=80',
-        mediaType: 'video',
-      },
-      {
-        id: 'c2',
-        title: 'Master Oil & Canvas Painting',
-        image: 'https://images.unsplash.com/photo-1460661419201-fd4cecdf8a8b?auto=format&fit=crop&w=300&q=80',
-        mediaType: 'video',
-      },
-      {
-        id: 'c3',
-        title: 'Hand Calligraphy & Lettering',
-        image: 'https://images.unsplash.com/photo-1506784983877-45594efa4cbe?auto=format&fit=crop&w=300&q=80',
-        mediaType: 'image',
-      },
-      {
-        id: 'c4',
-        title: 'Digital Illustration on iPad',
-        image: 'https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=300&q=80',
-        mediaType: 'image',
-      },
-    ],
-    'photo-framing': [
-      {
-        id: 'f1',
-        title: 'Custom Natural Teak Wood Framing',
-        image: 'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=300&q=80',
-        mediaType: 'image',
-      },
-      {
-        id: 'f2',
-        title: 'Minimal Museum Glass Float Frame',
-        image: 'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=300&q=80',
-        mediaType: 'image',
-      },
-      {
-        id: 'f3',
-        title: 'Heavy Gallery Canvas Stretcher Bars',
-        image: 'https://images.unsplash.com/photo-1541701494587-cb58502866ab?auto=format&fit=crop&w=300&q=80',
-        mediaType: 'image',
-      },
-      {
-        id: 'f4',
-        title: 'Architectural Shadowbox Acrylic Frame',
-        image: 'https://images.unsplash.com/photo-1499783300057-475a43b27b6a?auto=format&fit=crop&w=300&q=80',
-        mediaType: 'image',
-      },
-    ],
-    'activities': [
-      {
-        id: 'act-face-painting',
-        title: 'Face Painting',
-        image: 'https://images.unsplash.com/photo-1579783902614-a3fb3927b675?auto=format&fit=crop&w=300&q=80',
-        mediaType: 'image',
-      },
-      {
-        id: 'act-tote-bag',
-        title: 'Tote Bag Painting',
-        image: 'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=300&q=80',
-        mediaType: 'image',
-      },
-      {
-        id: 'act-pottery',
-        title: 'Pottery & Clay Modeling',
-        image: 'https://images.unsplash.com/photo-1565192647048-f997ded87958?auto=format&fit=crop&w=300&q=80',
-        mediaType: 'video',
-      },
-      {
-        id: 'act-canvas',
-        title: 'Canvas Acrylic Painting',
-        image: 'https://images.unsplash.com/photo-1460661419201-fd4cecdf8a8b?auto=format&fit=crop&w=300&q=80',
-        mediaType: 'video',
-      },
-      {
-        id: 'act-fluid',
-        title: 'Fluid Art (Pouring)',
-        image: 'https://images.unsplash.com/photo-1541701494587-cb58502866ab?auto=format&fit=crop&w=300&q=80',
-        mediaType: 'image',
-      },
-      {
-        id: 'act-resin',
-        title: 'Resin Art Coasters',
-        image: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=300&q=80',
-        mediaType: 'image',
-      },
-      {
-        id: 'act-mosaic',
-        title: 'Mirror Mosaic Art',
-        image: 'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=300&q=80',
-        mediaType: 'image',
-      },
-      {
-        id: 'act-bottle',
-        title: 'Bottle Art & Decoupage',
-        image: 'https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=300&q=80',
-        mediaType: 'image',
-      },
-    ],
-  };
+  const servicesMap = useMemo(() => {
+    const grouped: Record<TabId, ServiceItem[]> = {
+      'creative-events': [],
+      classes: [],
+      'photo-framing': [],
+      activities: [],
+    };
+    catalogue.forEach(service => {
+      grouped[tabForService(service)].push(toServiceItem(service));
+    });
+    return grouped;
+  }, [catalogue]);
 
-  const displayedServices = useMemo(() => {
-    return servicesMap[activeTab] || creativeEventsServices;
-  }, [activeTab]);
+  const displayedServices = servicesMap[activeTab];
+  const activeTabLabel = tabs.find(tab => tab.id === activeTab)?.label || 'Services';
 
   const dotsCount = Math.min(5, displayedServices.length);
 
@@ -365,21 +261,27 @@ export function ServicesBottomSheet({isOpen, onClose}: ServicesBottomSheetProps)
                         return (
                           <div
                             key={service.id}
-                            onClick={() => {
-                              if (activeTab === 'activities') {
-                                setSelectedActivityId(service.id);
-                                setIsCatalogueModalOpen(true);
-                              } else {
-                                openQueryModal(service.title);
-                              }
-                            }}
+                            onClick={() => openQueryModal(service.title)}
                             className="relative h-[155px] w-[120px] sm:h-[170px] sm:w-[130px] shrink-0 snap-start overflow-hidden rounded-[18px] border border-black/[0.05] shadow-2xs group cursor-pointer"
                           >
-                            <img
-                              src={service.image}
-                              alt={service.title}
-                              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                            />
+                            {service.image && service.mediaType !== 'video' ? (
+                              <img
+                                src={service.image}
+                                alt={service.title}
+                                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                              />
+                            ) : service.image ? (
+                              <video
+                                src={service.image}
+                                muted
+                                playsInline
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <div className="flex h-full w-full items-center justify-center bg-[#FFF0EB] text-[#EA580C]">
+                                <Sparkles className="h-8 w-8" strokeWidth={1.75} />
+                              </div>
+                            )}
                             {/* Overlay content */}
                             <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/90 via-black/35 to-transparent p-2.5 text-left">
                               {/* Media Icon Indicator */}
@@ -421,9 +323,13 @@ export function ServicesBottomSheet({isOpen, onClose}: ServicesBottomSheetProps)
                 <div className="flex flex-col items-center justify-center py-12 px-5 text-center text-[#6B7280]">
                   <Sparkles className="h-12 w-12 text-slate-300 mb-3" />
                   <p className="text-[14px] font-extrabold text-[#111111]">
-                    {activeTab === 'classes' ? 'Classes & Courses' : 'Photo Framing'}
+                    {servicesLoading ? 'Loading services' : activeTabLabel}
                   </p>
-                  <p className="mt-1 text-[12px]">Explore our catalog for active listings.</p>
+                  <p className="mt-1 text-[12px]">
+                    {servicesLoading
+                      ? 'Fetching the catalogue.'
+                      : 'No services listed in this section yet.'}
+                  </p>
                 </div>
               )}
 
@@ -521,12 +427,6 @@ export function ServicesBottomSheet({isOpen, onClose}: ServicesBottomSheetProps)
         initialServiceName={selectedServiceForQuery.name}
       />
 
-      {/* Activities Catalogue Modal */}
-      <ActivitiesCatalogueModal
-        isOpen={isCatalogueModalOpen}
-        onClose={() => setIsCatalogueModalOpen(false)}
-        selectedActivityId={selectedActivityId}
-      />
     </AnimatePresence>
   );
 }

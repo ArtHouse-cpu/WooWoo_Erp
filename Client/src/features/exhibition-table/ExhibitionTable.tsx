@@ -44,9 +44,13 @@ const STATUS_STYLES: Record<string, string> = {
 };
 
 type AttendanceTab = "all" | "present" | "absent";
+type ExhibitionNo = 3 | 4;
+
+const EXHIBITION_NUMBERS: ExhibitionNo[] = [3, 4];
 
 /** On phones only Name (with phone + code inside) and Attendance fit; the rest is hidden. */
 const MOBILE_COLUMN_VISIBILITY: MRT_VisibilityState = {
+  exhibitionNumber: false,
   passcode: false,
   phone: false,
   age: false,
@@ -61,6 +65,9 @@ const DESKTOP_COLUMN_VISIBILITY: MRT_VisibilityState = {};
 
 const isPresent = (row: ExhibitionPassRecord) => Boolean(row.checkedInAt);
 
+const editionLabel = (value?: number) =>
+  (value || 3) === 4 ? "4th edition" : "3rd edition";
+
 const formatTime = (value: string) =>
   new Date(value).toLocaleTimeString("en-IN", {
     hour: "numeric",
@@ -71,6 +78,7 @@ const ExhibitionTable = () => {
   const [data, setData] = useState<ExhibitionPassRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<AttendanceTab>("all");
+  const [exhibitionNo, setExhibitionNo] = useState<ExhibitionNo>();
   const [pendingIds, setPendingIds] = useState<Set<string>>(() => new Set());
   const [createOpen, setCreateOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
@@ -149,19 +157,38 @@ const ExhibitionTable = () => {
     );
   }, []);
 
+  const exhibitionPasses = useMemo(
+    () => data.filter((row) => (row.exhibitionNumber || 3) === exhibitionNo),
+    [data, exhibitionNo],
+  );
+
   const counts = useMemo(() => {
-    const present = data.filter(isPresent).length;
-    return { all: data.length, present, absent: data.length - present };
-  }, [data]);
+    const present = exhibitionPasses.filter(isPresent).length;
+    return {
+      all: exhibitionPasses.length,
+      present,
+      absent: exhibitionPasses.length - present,
+    };
+  }, [exhibitionPasses]);
 
   const visibleData = useMemo(() => {
-    if (tab === "present") return data.filter(isPresent);
-    if (tab === "absent") return data.filter((row) => !isPresent(row));
-    return data;
-  }, [data, tab]);
+    if (tab === "present") return exhibitionPasses.filter(isPresent);
+    if (tab === "absent") return exhibitionPasses.filter((row) => !isPresent(row));
+    return exhibitionPasses;
+  }, [exhibitionPasses, tab]);
 
   const columns = useMemo<MRT_ColumnDef<ExhibitionPassRecord>[]>(
     () => [
+      {
+        accessorKey: "exhibitionNumber",
+        header: "Exhibition No",
+        size: 130,
+        Cell: ({ cell }) => (
+          <span className="font-semibold text-gray-800">
+            {editionLabel(cell.getValue<number>())}
+          </span>
+        ),
+      },
       {
         accessorKey: "passcode",
         header: "Pass Code",
@@ -185,6 +212,9 @@ const ExhibitionTable = () => {
               <p className="mt-0.5 text-xs text-gray-500">+91 {row.original.phone}</p>
               <p className="font-mono text-[11px] tracking-wider text-gray-400">
                 {row.original.passcode}
+              </p>
+              <p className="text-[11px] font-semibold text-gray-500">
+                {editionLabel(row.original.exhibitionNumber)}
               </p>
             </div>
           ) : (
@@ -551,12 +581,30 @@ const ExhibitionTable = () => {
           )}
         </div>
 
-        <div className="hidden items-center gap-2 md:flex">
+        <div className="flex items-center gap-2">
+          <label className="flex items-center gap-1.5 text-sm text-gray-600">
+            <span className="hidden font-medium sm:inline">Exhibition No</span>
+            <select
+              value={exhibitionNo}
+              onChange={(event) => {
+                setExhibitionNo(Number(event.target.value) as ExhibitionNo);
+                table.setPageIndex(0);
+              }}
+              aria-label="Filter by exhibition number"
+              className="rounded-md border border-gray-200 bg-white px-2 py-1.5 text-sm font-semibold text-gray-800 outline-none focus:border-orange-500"
+            >
+              {EXHIBITION_NUMBERS.map((number) => (
+                <option key={number} value={number}>
+                  {editionLabel(number)}
+                </option>
+              ))}
+            </select>
+          </label>
           <button
             type="button"
             onClick={() => loadPasses()}
             disabled={loading}
-            className="flex items-center justify-center gap-1.5 rounded-md border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-600 hover:text-orange-600 disabled:opacity-50"
+            className="hidden items-center justify-center gap-1.5 rounded-md border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-600 hover:text-orange-600 disabled:opacity-50 md:flex"
             title="Refresh"
             aria-label="Refresh"
           >
@@ -568,7 +616,7 @@ const ExhibitionTable = () => {
             <button
               type="button"
               onClick={() => setScanOpen(true)}
-              className="flex items-center gap-1.5 rounded-md bg-green-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-green-700"
+              className="hidden items-center gap-1.5 rounded-md bg-green-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-green-700 md:flex"
             >
               <ScanLine size={16} />
               Scan Pass
@@ -577,7 +625,7 @@ const ExhibitionTable = () => {
         </div>
       </div>
 
-      {data.length > 0 && (!isMobile || showChartsMobile) && (
+      {exhibitionPasses.length > 0 && (!isMobile || showChartsMobile) && (
         <div className="shrink-0">
           <ExhibitionCharts passes={visibleData} />
         </div>

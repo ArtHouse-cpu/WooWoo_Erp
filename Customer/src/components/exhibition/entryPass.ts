@@ -1,9 +1,9 @@
 export const EXHIBITION_EVENT = {
-  name: 'Creative Exhibition',
-  edition: '3rd Premium Edition',
+  name: '4th Creative Exhibition',
+  edition: '4th Edition',
   organizer: 'WOO WOO Art House',
   venue: 'WOO WOO Art House, Bhilai, Chhattisgarh',
-  dateLabel: '10 & 11 Oct 2026',
+  dateLabel: '23 & 24 Jan 2027',
   timeLabel: '10:00 AM – 9:00 PM',
   passType: 'Free Entry',
   mapUrl: 'https://maps.app.goo.gl/NmQYkYtfFn8boMEi7',
@@ -39,9 +39,25 @@ export type EntryPass = PassPerson & {
   position: number;
   groupSize: number;
   issuedAt: string;
+  /** 4 for passes created with exhibition_no 4. Missing or 3 is the previous edition. */
+  exhibitionNumber?: number;
   /** Single interest stored by passes issued before multi-select. */
   interest?: string;
 };
+
+/** Old saved passes have no number and stay the 3rd edition. Payload 4 is the 4th edition. */
+export const editionFor = (exhibitionNumber?: number) =>
+  exhibitionNumber === 4
+    ? {
+        edition: '4th Edition',
+        name: '4th Creative Exhibition',
+        dateLabel: '23 & 24 Jan 2027',
+      }
+    : {
+        edition: '3rd Edition',
+        name: '3rd Creative Exhibition',
+        dateLabel: '10 & 11 Oct 2026',
+      };
 
 export const passInterests = (pass: EntryPass): string[] =>
   pass.interests?.length ? pass.interests : pass.interest ? [pass.interest] : [];

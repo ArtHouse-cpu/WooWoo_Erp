@@ -67,9 +67,10 @@ function ownsMembershipPlan(
     ? planOrPlanId.trim().toLowerCase()
     : String(planOrPlanId.id || planOrPlanId.planId || "").trim().toLowerCase();
 
-  if (currentType && currentType !== "none" && currentType !== "guest" && currentType !== "new") {
-    if (currentType === planId) return true;
+  if (!currentType || currentType === "none" || currentType === "guest" || currentType === "new") {
+    return false;
   }
+  if (currentType === planId) return true;
 
   if (typeof customerOrType === 'object') {
     const rawCustomerPlanId = String(

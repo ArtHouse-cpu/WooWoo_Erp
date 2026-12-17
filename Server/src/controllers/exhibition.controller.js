@@ -4,6 +4,7 @@ import Exhibition, {
   EXHIBITION_DEFAULT_EVENT,
   EXHIBITION_GENDERS,
   EXHIBITION_INTERESTS,
+  EXHIBITION_NUMBER,
 } from '../models/exhibition.model.js';
 const PASS_CODE_RE = /WWX-[A-Z0-9]{4}-[A-Z0-9]{4}/;
 
@@ -109,6 +110,7 @@ const toPass = doc => ({
   groupSize: doc.groupSize,
   status: doc.status,
   event: doc.event,
+  exhibitionNumber: Number(doc.exhibitionNumber) || 3,
   issuedAt: doc.createdAt,
 });
 
@@ -123,9 +125,47 @@ class DuplicatePhoneError extends Error {
   }
 }
 
-const findRegisteredPhones = async (phones, event) => {
-  const existing = await Exhibition.find({event, phone: {$in: phones}}).select('phone').lean();
+/** Duplicate only when this phone already has a pass for the same exhibition number. */
+const findRegisteredPhones = async (phones, event, exhibitionNumber) => {
+  const editionMatch =
+    exhibitionNumber === EXHIBITION_NUMBER
+      ? {
+          $or: [
+            {exhibitionNumber},
+            {exhibitionNumber: {$exists: false}},
+            {exhibitionNumber: null},
+          ],
+        }
+      : {exhibitionNumber};
+  const existing = await Exhibition.find({
+    event,
+    phone: {$in: phones},
+    ...editionMatch,
+  })
+    .select('phone')
+    .lean();
   return [...new Set(existing.map(doc => doc.phone))];
+};
+
+const exhibitionNumberFromBody = body => {
+  const number = Number(body?.exhibition_no ?? body?.exhibitionNumber);
+  return number === 3 || number === 4 ? number : null;
+};
+
+let phoneIndexReady = false;
+/** Older installs blocked a phone for every edition. Allow the same phone on exhibition 4. */
+const ensurePerExhibitionPhoneIndex = async () => {
+  if (phoneIndexReady) return;
+  const indexes = await Exhibition.collection.indexes();
+  for (const index of indexes) {
+    if (!index.unique || index.key?.phone == null || index.key?.exhibitionNumber != null) continue;
+    await Exhibition.collection.dropIndex(index.name);
+  }
+  await Exhibition.collection.createIndex(
+    {event: 1, exhibitionNumber: 1, phone: 1},
+    {unique: true, name: 'event_1_exhibitionNumber_1_phone_1'},
+  );
+  phoneIndexReady = true;
 };
 
 const isDuplicatePhoneKeyError = error =>
@@ -134,9 +174,11 @@ const isDuplicatePhoneKeyError = error =>
 
 const insertPasses = async (people, extra = {}) => {
   const event = EXHIBITION_DEFAULT_EVENT;
+  const exhibitionNumber = Number(extra.exhibitionNumber) || EXHIBITION_NUMBER;
   const phones = people.map(p => p.phone);
+  await ensurePerExhibitionPhoneIndex();
 
-  const registered = await findRegisteredPhones(phones, event);
+  const registered = await findRegisteredPhones(phones, event, exhibitionNumber);
   if (registered.length) throw new DuplicatePhoneError(registered);
 
   const codes = await generateUniquePassCodes(people.length);
@@ -145,6 +187,7 @@ const insertPasses = async (people, extra = {}) => {
     ...person,
     ...extra,
     event,
+    exhibitionNumber,
     passcode: codes[index],
     groupId,
     position: index + 1,
@@ -158,7 +201,7 @@ const insertPasses = async (people, extra = {}) => {
     // remove whatever part of this group was inserted so groups stay all-or-nothing.
     await Exhibition.deleteMany({groupId});
     if (isDuplicatePhoneKeyError(error)) {
-      throw new DuplicatePhoneError(await findRegisteredPhones(phones, event));
+      throw new DuplicatePhoneError(await findRegisteredPhones(phones, event, exhibitionNumber));
     }
     throw error;
   }
@@ -175,7 +218,9 @@ export const registerExhibitionPasses = async (req, res) => {
       return res.status(400).json({success: false, message: errors[0], errors});
     }
 
-    const created = await insertPasses(people);
+    const created = await insertPasses(people, {
+      exhibitionNumber: exhibitionNumberFromBody(req.body) ?? 4,
+    });
     return res.status(201).json({
       success: true,
       message: `${created.length} pass${created.length > 1 ? 'es' : ''} generated successfully`,
@@ -308,6 +353,11 @@ export const updateExhibition = async (req, res) => {
 
 export const getExhibitions = async (req, res) => {
   try {
+    // Passes saved before this field existed are the 3rd exhibition.
+    await Exhibition.updateMany(
+      {$or: [{exhibitionNumber: {$exists: false}}, {exhibitionNumber: null}]},
+      {$set: {exhibitionNumber: EXHIBITION_NUMBER}},
+    );
     const exhibitions = await Exhibition.find().sort({createdAt: -1}).lean();
     res.status(200).json({
       success: true,

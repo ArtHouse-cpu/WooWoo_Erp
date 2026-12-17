@@ -28,6 +28,9 @@ export const getDuplicatePhones = (error: unknown): string[] => {
 };
 
 export const registerExhibitionPasses = async (people: PassPerson[]) => {
-  const {data} = await publicApi.post<RegisterPassesResponse>('/passes', {people});
+  const {data} = await publicApi.post<RegisterPassesResponse>('/passes', {
+    people,
+    exhibition_no: 4,
+  });
   return data.data;
 };

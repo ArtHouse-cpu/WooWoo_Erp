@@ -45,6 +45,7 @@ import {
   upload,
 } from '../../../controllers/product.controller.js';
 import {getCustomerFoods} from '../../../controllers/food.controller.js';
+import {getCustomerServices} from '../../../controllers/service.controller.js';
 import {capturePortalEnquiry} from '../../../controllers/lead.controller.js';
 import {
   getMyActivity,
@@ -141,6 +142,7 @@ router.get('/space', getSpaces);
 router.get('/space/availability', getCustomerSpaceAvailability);
 router.get('/space/:id', getCustomerSpaceById);
 router.get('/product', getCustomerProducts);
+router.get('/services', getCustomerServices);
 router.get('/product/:id', getCustomerProductById);
 router.get('/food', getCustomerFoods);
 

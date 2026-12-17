@@ -19,6 +19,7 @@ import {
   Minus,
   Phone,
   Plus,
+  RefreshCw,
   Search,
   Share2,
   ShoppingCart,
@@ -887,7 +888,7 @@ export default function HomeScreen() {
     return () => {
       alive = false;
     };
-  }, [loadDashboardData, invoiceRefresh]);
+  }, [loadDashboardData, invoiceRefresh, listTick]);
 
   useEffect(() => {
     const onSaved = () => setInvoiceRefresh((current) => current + 1);
@@ -948,7 +949,7 @@ export default function HomeScreen() {
       alive = false;
       controller.abort();
     };
-  }, [kpiPeriod, listBounds.fromDate, listBounds.ready, listBounds.toDate]);
+  }, [kpiPeriod, listBounds.fromDate, listBounds.ready, listBounds.toDate, listTick]);
 
   useEffect(() => {
     if (
@@ -2189,7 +2190,25 @@ export default function HomeScreen() {
               Welcome back, {welcomeName}!
             </p>
           </div>
-          <div className="relative shrink-0" ref={kpiRef}>
+          <div className="flex shrink-0 items-start gap-2">
+          <button
+            type="button"
+            onClick={() => setListTick((tick) => tick + 1)}
+            disabled={cardsLoading || kpisLoading || billsLoading || tabLoading}
+            aria-label="Refresh dashboard"
+            title="Refresh"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-600 shadow-sm transition hover:bg-gray-50 disabled:opacity-60 sm:h-10 sm:w-10"
+          >
+            <RefreshCw
+              size={16}
+              className={
+                cardsLoading || kpisLoading || billsLoading || tabLoading
+                  ? "animate-spin"
+                  : ""
+              }
+            />
+          </button>
+          <div className="relative" ref={kpiRef}>
             <button
               type="button"
               onClick={() => setKpiOpen((open) => !open)}
@@ -2253,6 +2272,7 @@ export default function HomeScreen() {
                 })}
               </div>
             ) : null}
+          </div>
           </div>
         </div>
         {/* <div className="hidden flex-wrap items-center gap-2 sm:flex"> */}

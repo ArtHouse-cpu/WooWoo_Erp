@@ -11,6 +11,74 @@ export { upload };
 const isServiceDoc = (doc) =>
   doc && (doc.type === 'service' || doc.itemType === 'service');
 
+const escapeRegex = value => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const serviceTypeClause = {
+  $or: [{type: 'service'}, {itemType: 'service'}],
+};
+
+const serializeCustomerService = row => {
+  const images = Array.isArray(row.images)
+    ? row.images.map(url => String(url || '').trim()).filter(Boolean)
+    : [];
+  const imageUrl = String(row.imageUrl || '').trim() || images[0] || null;
+  return {
+    _id: row._id,
+    name: String(row.serviceName || row.productName || '').trim(),
+    category: String(row.category || '').trim(),
+    subCategory: String(row.subCategory || '').trim(),
+    description: String(row.description || '').trim(),
+    imageUrl,
+    images,
+  };
+};
+
+/**
+ * GET /api/customer/services?search=
+ * Public catalogue. Name, category, and image only.
+ */
+export const getCustomerServices = async (req, res) => {
+  try {
+    const search = String(req.query.search || '').trim();
+    let query = serviceTypeClause;
+    if (search) {
+      const searchRegex = new RegExp(escapeRegex(search), 'i');
+      query = {
+        $and: [
+          serviceTypeClause,
+          {
+            $or: [
+              {productName: searchRegex},
+              {serviceName: searchRegex},
+              {category: searchRegex},
+              {subCategory: searchRegex},
+            ],
+          },
+        ],
+      };
+    }
+
+    const rows = await Product.find(query)
+      .select('productName serviceName category subCategory description imageUrl images')
+      .sort({createdAt: -1})
+      .limit(200)
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      services: rows
+        .map(serializeCustomerService)
+        .filter(row => row.name),
+    });
+  } catch (error) {
+    console.error('getCustomerServices error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to fetch services',
+    });
+  }
+};
+
 /**
  * GET /services — list only service-typed catalogue items.
  */

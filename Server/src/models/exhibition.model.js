@@ -16,6 +16,8 @@ export const EXHIBITION_INTERESTS = [
 
 export const EXHIBITION_PASS_STATUSES = ['Active', 'Expired', 'Cancelled'];
 export const EXHIBITION_DEFAULT_EVENT = 'creative-exhibition-2026';
+/** Passes created before numbering belong to the 3rd exhibition. New public passes send exhibition_no. */
+export const EXHIBITION_NUMBER = 3;
 const staffSchema = new mongoose.Schema(
   {
     m_staff_id: {type: String, default: null},
@@ -40,6 +42,12 @@ const exhibitionPassSchema = new mongoose.Schema(
       trim: true,
       default: EXHIBITION_DEFAULT_EVENT,
       index: true,
+    },
+    exhibitionNumber: {
+      type: Number,
+      required: true,
+      default: EXHIBITION_NUMBER,
+      min: 1,
     },
     fullName: {
       type: String,
@@ -81,6 +89,6 @@ const exhibitionPassSchema = new mongoose.Schema(
 exhibitionPassSchema.index({createdAt: -1});
 exhibitionPassSchema.index({event: 1, status: 1});
 exhibitionPassSchema.index({fullName: 1});
-// One pass per phone number per exhibition; also blocks concurrent duplicate registrations.
-exhibitionPassSchema.index({event: 1, phone: 1}, {unique: true});
+// One pass per phone number per exhibition edition.
+exhibitionPassSchema.index({event: 1, exhibitionNumber: 1, phone: 1}, {unique: true});
 export default mongoose.model('ExhibitionPass', exhibitionPassSchema);
