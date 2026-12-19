@@ -1,6 +1,10 @@
 import express from 'express';
 import rateLimit from 'express-rate-limit';
-import {createPublicExhibitor} from '../controllers/exhibitor.controller.js';
+import {
+  createExhibitorOrder,
+  createPublicExhibitor,
+  verifyExhibitorPayment,
+} from '../controllers/exhibitor.controller.js';
 
 const applyLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
@@ -12,6 +16,8 @@ const applyLimiter = rateLimit({
 
 const router = express.Router();
 
+router.post('/order', applyLimiter, createExhibitorOrder);
+router.post('/verify', applyLimiter, verifyExhibitorPayment);
 router.post('/', applyLimiter, createPublicExhibitor);
 
 export default router;

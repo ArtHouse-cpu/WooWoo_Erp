@@ -232,7 +232,7 @@ const Exhibition = () => {
           </div>
         </header>
 
-        <main id="top" className="relative z-10 mx-auto max-w-[480px] px-4 pb-10">
+        <main id="top" className="relative z-10 mx-auto max-w-[480px] px-4 pb-32">
           <div className="relative overflow-hidden rounded-t-[28px]">
             <img
               src={venueNight}
@@ -320,37 +320,6 @@ const Exhibition = () => {
             ))}
           </ul>
 
-          <div className="mt-6 grid grid-cols-2 gap-3">
-            <Link
-              to="/exhibit"
-              className="group flex items-center gap-2 rounded-[22px] bg-gradient-to-br from-[#7c5cff] to-[#5b35e8] px-3 py-3.5 text-white shadow-[0_12px_24px_rgba(91,53,232,0.28)] transition hover:brightness-105 active:scale-[0.99]"
-            >
-              <Store className="h-7 w-7 shrink-0" strokeWidth={1.75} />
-              <span className="min-w-0 flex-1 text-left leading-tight">
-                <span className="block text-[15px] font-extrabold sm:text-base">Register Now</span>
-                <span className="mt-0.5 block text-[11px] font-medium text-white/85">
-                  To Exhibit Your Work
-                </span>
-              </span>
-              <ChevronRight className="h-5 w-5 shrink-0 transition group-hover:translate-x-0.5" />
-            </Link>
-
-            <button
-              type="button"
-              onClick={openPassForm}
-              className="group flex items-center gap-2 rounded-[22px] bg-gradient-to-br from-[#ff8a1e] to-[#ff5a00] px-3 py-3.5 text-left text-white shadow-[0_12px_24px_rgba(255,90,0,0.28)] transition hover:brightness-105 active:scale-[0.99]"
-            >
-              <Ticket className="h-7 w-7 shrink-0" strokeWidth={1.75} />
-              <span className="min-w-0 flex-1 leading-tight">
-                <span className="block text-[15px] font-extrabold sm:text-base">Entry Pass</span>
-                <span className="mt-0.5 block text-[11px] font-semibold text-white/90">
-                  FREE for All
-                </span>
-              </span>
-              <ChevronRight className="h-5 w-5 shrink-0 transition group-hover:translate-x-0.5" />
-            </button>
-          </div>
-
           {savedPasses.length > 0 && (
             <button
               type="button"
@@ -365,6 +334,39 @@ const Exhibition = () => {
           <VisitExhibition />
           <CreativeCommunity />
         </main>
+      </div>
+
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 print:hidden">
+        <div className="pointer-events-auto mx-auto grid max-w-[480px] grid-cols-2 gap-3 bg-gradient-to-t from-[#f6f1e8] via-[#f6f1e8] to-transparent px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-6">
+          <Link
+            to="/exhibit"
+            className="group flex items-center gap-1.5 rounded-[22px] bg-gradient-to-br from-[#7c5cff] to-[#5b35e8] px-2.5 py-3 text-white shadow-[0_12px_24px_rgba(91,53,232,0.28)] transition hover:brightness-105 active:scale-[0.99]"
+          >
+            <Store className="h-6 w-6 shrink-0" strokeWidth={1.75} />
+            <span className="min-w-0 flex-1 text-left leading-tight">
+              <span className="block whitespace-nowrap text-[13px] font-extrabold sm:text-[15px]">Register Now</span>
+              <span className="mt-0.5 block text-[10px] font-medium leading-tight text-white/85">
+                To Exhibit Your Work
+              </span>
+            </span>
+            <ChevronRight className="h-4 w-4 shrink-0 transition group-hover:translate-x-0.5" />
+          </Link>
+
+          <button
+            type="button"
+            onClick={openPassForm}
+            className="group flex items-center gap-1.5 rounded-[22px] bg-gradient-to-br from-[#ff8a1e] to-[#ff5a00] px-2.5 py-3 text-left text-white shadow-[0_12px_24px_rgba(255,90,0,0.28)] transition hover:brightness-105 active:scale-[0.99]"
+          >
+            <Ticket className="h-6 w-6 shrink-0" strokeWidth={1.75} />
+            <span className="min-w-0 flex-1 leading-tight">
+              <span className="block whitespace-nowrap text-[13px] font-extrabold sm:text-[15px]">Entry Pass</span>
+              <span className="mt-0.5 block text-[10px] font-semibold text-white/90">
+                FREE for All
+              </span>
+            </span>
+            <ChevronRight className="h-4 w-4 shrink-0 transition group-hover:translate-x-0.5" />
+          </button>
+        </div>
       </div>
 
       <EntryPassFormModal

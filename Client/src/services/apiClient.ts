@@ -1104,6 +1104,10 @@ export type ExhibitorRecord = {
   exhibitionNumber: number;
   applicationFee: number;
   paymentStatus: string;
+  amountPaid: number;
+  razorpayOrderId: string;
+  razorpayPaymentId: string;
+  paidAt: string | null;
   status: string;
   notes: string;
   source: string;

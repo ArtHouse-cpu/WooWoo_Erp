@@ -33,6 +33,7 @@ export default function ExhibitorTable() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
+  const [paymentStatus, setPaymentStatus] = useState("");
   const { can } = usePermission();
   const canUpdate = can(PERMISSIONS.EXHIBITION_UPDATE);
   const canDelete = can(PERMISSIONS.EXHIBITION_DELETE);
@@ -60,13 +61,24 @@ export default function ExhibitorTable() {
     const query = search.trim().toLowerCase();
     return rows.filter((row) => {
       if (status && row.status !== status) return false;
+      if (paymentStatus && row.paymentStatus !== paymentStatus) return false;
       if (!query) return true;
-      return [row.name, row.phone, row.city, row.category, row.prositeUrl, row.gender]
+      return [
+        row.name,
+        row.phone,
+        row.city,
+        row.category,
+        row.prositeUrl,
+        row.gender,
+        row.paymentStatus,
+        row.razorpayPaymentId,
+        row.razorpayOrderId,
+      ]
         .join(" ")
         .toLowerCase()
         .includes(query);
     });
-  }, [rows, search, status]);
+  }, [rows, search, status, paymentStatus]);
 
   const updateStatus = async (id: string, next: string) => {
     try {
@@ -118,7 +130,7 @@ export default function ExhibitorTable() {
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search name, city, category, Prosite"
+          placeholder="Search name, WhatsApp, payment id, Prosite"
           className="h-10 min-w-[220px] flex-1 rounded-lg border border-slate-200 px-3 text-sm"
         />
         <select
@@ -133,6 +145,16 @@ export default function ExhibitorTable() {
             </option>
           ))}
         </select>
+        <select
+          value={paymentStatus}
+          onChange={(e) => setPaymentStatus(e.target.value)}
+          className="h-10 rounded-lg border border-slate-200 px-3 text-sm"
+        >
+          <option value="">All payments</option>
+          <option value="paid">Paid</option>
+          <option value="unpaid">Unpaid</option>
+          <option value="refunded">Refunded</option>
+        </select>
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
@@ -143,7 +165,7 @@ export default function ExhibitorTable() {
               <th className="px-3 py-3">City</th>
               <th className="px-3 py-3">Category</th>
               <th className="px-3 py-3">Prosite</th>
-              <th className="px-3 py-3">Fee</th>
+              <th className="px-3 py-3">Payment</th>
               <th className="px-3 py-3">Status</th>
               <th className="px-3 py-3">Applied</th>
               <th className="px-3 py-3">Actions</th>
@@ -184,8 +206,16 @@ export default function ExhibitorTable() {
                     </a>
                   </td>
                   <td className="px-3 py-3">
-                    ₹{row.applicationFee}
-                    <div className="text-xs text-slate-500">{row.paymentStatus}</div>
+                    <div className="font-semibold text-slate-900">
+                      {row.paymentStatus === "paid" ? "Paid" : row.paymentStatus === "refunded" ? "Refunded" : "Unpaid"}
+                      {" · "}₹{row.paymentStatus === "paid" ? row.amountPaid || row.applicationFee : row.applicationFee}
+                    </div>
+                    <div className="text-xs text-slate-500">
+                      {row.razorpayPaymentId || "No Razorpay payment"}
+                    </div>
+                    {row.paidAt ? (
+                      <div className="text-xs text-slate-400">{formatDate(row.paidAt)}</div>
+                    ) : null}
                   </td>
                   <td className="px-3 py-3">
                     {canUpdate ? (

@@ -2,9 +2,18 @@ import Exhibitor, {
   EXHIBITOR_CATEGORIES,
   EXHIBITOR_STATUSES,
 } from '../models/exhibitor.model.js';
+import ExhibitorCheckout from '../models/exhibitorCheckout.model.js';
 import {sendExhibitorWhatsApp} from '../modules/customer/services/whatsapp.service.js';
+import {
+  captureRazorpayPayment,
+  createRazorpayOrder,
+  fetchRazorpayPayment,
+  verifyRazorpaySignature,
+} from '../services/razorpay.service.js';
 
 const APPROVED_STATUSES = new Set(['selected', 'confirmed']);
+const APPLICATION_FEE = 499;
+const APPLICATION_FEE_PAISE = APPLICATION_FEE * 100;
 
 const normalizePhone = value => {
   const digits = String(value || '').replace(/\D/g, '');
@@ -111,6 +120,10 @@ const toRow = doc => ({
   exhibitionNumber: doc.exhibitionNumber,
   applicationFee: doc.applicationFee,
   paymentStatus: doc.paymentStatus,
+  amountPaid: doc.amountPaid || 0,
+  razorpayOrderId: doc.razorpayOrderId || '',
+  razorpayPaymentId: doc.razorpayPaymentId || '',
+  paidAt: doc.paidAt || null,
   status: doc.status,
   notes: doc.notes || '',
   source: doc.source,
@@ -118,7 +131,52 @@ const toRow = doc => ({
   updatedAt: doc.updatedAt,
 });
 
-export const createPublicExhibitor = async (req, res) => {
+const findRegisteredProsite = (exhibitionNumber, prositeUrl) =>
+  Exhibitor.findOne({exhibitionNumber, prositeUrl}).lean();
+
+const notifyApplicationReceived = async exhibitor => {
+  try {
+    return await sendExhibitorWhatsApp({
+      to: exhibitor.phone,
+      templateName: 'exapply499',
+    });
+  } catch (whatsappError) {
+    console.error('exhibitor WhatsApp error:', whatsappError?.message || whatsappError);
+    return {delivered: false};
+  }
+};
+
+const confirmCapturedPayment = async ({razorpayOrderId, razorpayPaymentId}) => {
+  let payment = await fetchRazorpayPayment(razorpayPaymentId);
+  if (String(payment?.order_id || '') !== razorpayOrderId) {
+    const error = new Error('Payment does not match this application.');
+    error.status = 400;
+    throw error;
+  }
+  if (Number(payment?.amount) !== APPLICATION_FEE_PAISE) {
+    const error = new Error('Payment amount does not match the ₹499 application fee.');
+    error.status = 400;
+    throw error;
+  }
+  if (payment.status === 'authorized') {
+    payment = await captureRazorpayPayment(razorpayPaymentId, APPLICATION_FEE_PAISE, 'INR');
+  }
+  if (payment.status !== 'captured') {
+    const error = new Error('Payment is not captured yet. Please try again in a moment.');
+    error.status = 409;
+    throw error;
+  }
+  return payment;
+};
+
+export const createPublicExhibitor = async (_req, res) => {
+  return res.status(402).json({
+    success: false,
+    message: 'Pay the ₹499 application fee to submit this application.',
+  });
+};
+
+export const createExhibitorOrder = async (req, res) => {
   try {
     const {errors, data} = parseExhibitor(req.body || {});
     if (errors.length) {
@@ -126,10 +184,7 @@ export const createPublicExhibitor = async (req, res) => {
     }
 
     const exhibitionNumber = 4;
-    const existing = await Exhibitor.findOne({
-      exhibitionNumber,
-      prositeUrl: data.prositeUrl,
-    }).lean();
+    const existing = await findRegisteredProsite(exhibitionNumber, data.prositeUrl);
     if (existing) {
       return res.status(409).json({
         success: false,
@@ -137,26 +192,149 @@ export const createPublicExhibitor = async (req, res) => {
       });
     }
 
-    const exhibitor = await Exhibitor.create({
-      ...data,
-      exhibitionNumber,
-      applicationFee: 499,
-      paymentStatus: 'unpaid',
-      status: 'pending',
-      source: 'customer',
+    const order = await createRazorpayOrder({
+      amount: APPLICATION_FEE,
+      currency: 'INR',
+      receipt: `ex4_${Date.now().toString(36)}`,
+      notes: {
+        purpose: 'exhibitor_application',
+        phone: data.phone,
+        prositeUrl: data.prositeUrl.slice(0, 256),
+      },
     });
 
-    let whatsapp = null;
-    try {
-      whatsapp = await sendExhibitorWhatsApp({
-        to: exhibitor.phone,
-        templateName: 'exapply499',
-      });
-    } catch (whatsappError) {
-      console.error('createPublicExhibitor WhatsApp error:', whatsappError?.message || whatsappError);
-      whatsapp = {delivered: false};
+    await ExhibitorCheckout.create({
+      ...data,
+      exhibitionNumber,
+      amount: APPLICATION_FEE,
+      razorpayOrderId: order.id,
+      status: 'pending',
+    });
+
+    return res.status(201).json({
+      success: true,
+      mode: 'razorpay',
+      keyId: String(process.env.RAZORPAY_KEY_ID || '').trim(),
+      orderId: order.id,
+      amount: order.amount,
+      currency: order.currency || 'INR',
+    });
+  } catch (error) {
+    console.error('createExhibitorOrder error:', error?.message || error);
+    return res.status(error?.status || 500).json({
+      success: false,
+      message: error?.status ? error.message : 'Could not start the application payment.',
+    });
+  }
+};
+
+export const verifyExhibitorPayment = async (req, res) => {
+  const razorpayOrderId = String(req.body?.razorpayOrderId || '').trim();
+  const razorpayPaymentId = String(req.body?.razorpayPaymentId || '').trim();
+  const razorpaySignature = String(req.body?.razorpaySignature || '').trim();
+
+  try {
+    if (!razorpayOrderId || !razorpayPaymentId || !razorpaySignature) {
+      return res.status(400).json({success: false, message: 'Payment confirmation is incomplete.'});
     }
 
+    const checkout = await ExhibitorCheckout.findOne({razorpayOrderId});
+    if (!checkout) {
+      return res.status(404).json({success: false, message: 'Payment order was not found.'});
+    }
+
+    if (!verifyRazorpaySignature({
+      razorpayOrderId: checkout.razorpayOrderId,
+      razorpayPaymentId,
+      razorpaySignature,
+    })) {
+      return res.status(400).json({success: false, message: 'Payment could not be verified.'});
+    }
+
+    if (checkout.status === 'paid' && checkout.exhibitorId) {
+      const existing = await Exhibitor.findById(checkout.exhibitorId);
+      if (existing) {
+        return res.status(200).json({
+          success: true,
+          message: 'Application submitted.',
+          data: toRow(existing),
+        });
+      }
+    }
+    if (checkout.status === 'conflict') {
+      return res.status(409).json({
+        success: false,
+        message: 'This payment was received, but the application could not be saved. Contact us with your payment id.',
+      });
+    }
+
+    const locked = await ExhibitorCheckout.findOneAndUpdate(
+      {razorpayOrderId, status: {$in: ['pending', 'verifying']}},
+      {$set: {status: 'verifying', razorpayPaymentId}},
+      {new: true},
+    );
+    if (!locked) {
+      return res.status(409).json({
+        success: false,
+        message: 'This payment is already being confirmed.',
+      });
+    }
+
+    await confirmCapturedPayment({
+      razorpayOrderId: locked.razorpayOrderId,
+      razorpayPaymentId,
+    });
+
+    const duplicate = await findRegisteredProsite(locked.exhibitionNumber, locked.prositeUrl);
+    if (duplicate) {
+      locked.status = 'conflict';
+      await locked.save();
+      return res.status(409).json({
+        success: false,
+        message: 'This Atives Prosite URL is already registered. Contact us if ₹499 was deducted.',
+      });
+    }
+
+    let exhibitor;
+    try {
+      exhibitor = await Exhibitor.create({
+        name: locked.name,
+        phone: locked.phone,
+        dateOfBirth: locked.dateOfBirth,
+        gender: locked.gender,
+        city: locked.city,
+        prositeUrl: locked.prositeUrl,
+        category: locked.category,
+        exhibitionNumber: locked.exhibitionNumber,
+        applicationFee: APPLICATION_FEE,
+        amountPaid: APPLICATION_FEE,
+        paymentStatus: 'paid',
+        razorpayOrderId: locked.razorpayOrderId,
+        razorpayPaymentId,
+        paidAt: new Date(),
+        status: 'pending',
+        source: 'customer',
+      });
+    } catch (createError) {
+      if (createError?.code === 11000) {
+        locked.status = 'conflict';
+        await locked.save();
+        return res.status(409).json({
+          success: false,
+          message: 'This application is already registered. Contact us if ₹499 was deducted.',
+        });
+      }
+      locked.status = 'pending';
+      await locked.save();
+      throw createError;
+    }
+
+    locked.status = 'paid';
+    locked.exhibitorId = exhibitor._id;
+    locked.razorpayPaymentId = razorpayPaymentId;
+    await locked.save();
+
+    const whatsapp = await notifyApplicationReceived(exhibitor);
     return res.status(201).json({
       success: true,
       message: 'Application submitted.',
@@ -164,14 +342,11 @@ export const createPublicExhibitor = async (req, res) => {
       whatsappDelivered: Boolean(whatsapp?.delivered),
     });
   } catch (error) {
-    if (error?.code === 11000) {
-      return res.status(409).json({
-        success: false,
-        message: 'This Atives Prosite URL is already registered for the exhibition.',
-      });
-    }
-    console.error('createPublicExhibitor error:', error);
-    return res.status(500).json({success: false, message: 'Could not submit the application.'});
+    console.error('verifyExhibitorPayment error:', error?.message || error);
+    return res.status(error?.status || 500).json({
+      success: false,
+      message: error?.status ? error.message : 'Could not confirm the application payment.',
+    });
   }
 };
 

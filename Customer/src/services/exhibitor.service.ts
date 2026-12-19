@@ -22,7 +22,25 @@ export type ExhibitorApplication = {
   category: string;
 };
 
-export const submitExhibitorApplication = async (payload: ExhibitorApplication) => {
-  const {data} = await publicApi.post<{success: boolean; message: string}>('/', payload);
+export type ExhibitorOrder = {
+  success: boolean;
+  mode: 'razorpay';
+  keyId: string;
+  orderId: string;
+  amount: number;
+  currency: string;
+};
+
+export const createExhibitorOrder = async (payload: ExhibitorApplication) => {
+  const {data} = await publicApi.post<ExhibitorOrder>('/order', payload);
+  return data;
+};
+
+export const verifyExhibitorPayment = async (payload: {
+  razorpayOrderId: string;
+  razorpayPaymentId: string;
+  razorpaySignature: string;
+}) => {
+  const {data} = await publicApi.post<{success: boolean; message: string}>('/verify', payload);
   return data;
 };

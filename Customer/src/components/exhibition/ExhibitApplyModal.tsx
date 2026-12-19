@@ -15,8 +15,9 @@ import {
   Utensils,
   X,
 } from 'lucide-react';
-import {submitExhibitorApplication} from '../../services/exhibitor.service';
+import {createExhibitorOrder, verifyExhibitorPayment} from '../../services/exhibitor.service';
 import {getErrorMessage} from '../../services/axios';
+import {loadRazorpayScript, openRazorpayCheckout} from '../../utils/razorpayCheckout';
 
 const HELP_WHATSAPP_URL = `https://wa.me/918073988123?text=${encodeURIComponent(
   'Hi, I need help with my stall application for the 4th Creative Exhibition.',
@@ -50,7 +51,12 @@ export default function ExhibitApplyModal({
   const [category, setCategory] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [pendingPayment, setPendingPayment] = useState<{
+    razorpayOrderId: string;
+    razorpayPaymentId: string;
+    razorpaySignature: string;
+  } | null>(null);
   if (!open) return null;
 
   const resetAndClose = () => {
@@ -64,7 +70,20 @@ export default function ExhibitApplyModal({
     setCategory('');
     setError('');
     setSaving(false);
+    setCheckoutOpen(false);
+    setPendingPayment(null);
     onClose();
+  };
+
+  const confirmPayment = async (payment: {
+    razorpayOrderId: string;
+    razorpayPaymentId: string;
+    razorpaySignature: string;
+  }) => {
+    setPendingPayment(payment);
+    await verifyExhibitorPayment(payment);
+    setPendingPayment(null);
+    setStep('done');
   };
 
   const goNext = () => {
@@ -84,8 +103,19 @@ export default function ExhibitApplyModal({
     }
     setSaving(true);
     setError('');
+    let paid = pendingPayment;
     try {
-      await submitExhibitorApplication({
+      if (paid) {
+        await confirmPayment(paid);
+        return;
+      }
+
+      const sdkLoaded = await loadRazorpayScript();
+      if (!sdkLoaded) {
+        throw new Error('Could not load Razorpay. Check your internet connection and try again.');
+      }
+
+      const order = await createExhibitorOrder({
         name: name.trim(),
         phone: phone.replace(/\D/g, ''),
         dateOfBirth,
@@ -94,13 +124,48 @@ export default function ExhibitApplyModal({
         prositeUrl: prositeUrl.trim(),
         category,
       });
-      setStep('done');
+
+      setCheckoutOpen(true);
+      await new Promise(resolve => window.setTimeout(resolve, 50));
+      await new Promise<void>((resolve, reject) => {
+        openRazorpayCheckout({
+          keyId: order.keyId,
+          orderId: order.orderId,
+          amount: order.amount,
+          currency: order.currency,
+          description: 'Exhibition stall application fee',
+          prefill: {
+            name: name.trim(),
+            contact: phone.replace(/\D/g, ''),
+          },
+          themeColor: '#6d28d9',
+          onSuccess: response => {
+            paid = {
+              razorpayOrderId: response.razorpay_order_id,
+              razorpayPaymentId: response.razorpay_payment_id,
+              razorpaySignature: response.razorpay_signature,
+            };
+            void confirmPayment(paid).then(resolve).catch(reject);
+          },
+          onDismiss: () => reject(new Error('DISMISSED')),
+          onError: description => reject(new Error(description)),
+        });
+      });
     } catch (err) {
-      setError(getErrorMessage(err, 'Could not submit your application. Please try again.'));
+      if (err instanceof Error && err.message === 'DISMISSED') {
+        setError('Payment was cancelled. The application is submitted only after ₹499 is paid.');
+      } else if (paid) {
+        setError(getErrorMessage(err, 'Payment received, but confirmation failed. Tap Confirm payment.'));
+      } else {
+        setError(getErrorMessage(err, 'Could not complete the payment. Please try again.'));
+      }
     } finally {
+      setCheckoutOpen(false);
       setSaving(false);
     }
   };
+
+  if (checkoutOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4">
@@ -122,7 +187,7 @@ export default function ExhibitApplyModal({
             </div>
             <h2 className="mt-4 text-[26px] font-black text-[#4c1d95]">Application Submitted!</h2>
             <p className="mx-auto mt-2 max-w-[280px] text-[14px] font-medium text-slate-500">
-              Your exhibition application has been received and is under review.
+              Your ₹499 application fee has been received. The application is under review.
             </p>
             <div className="mt-4 space-y-2 rounded-2xl bg-violet-100/70 p-3 text-left">
               <div className="flex gap-3">
@@ -262,6 +327,9 @@ export default function ExhibitApplyModal({
                     className="w-full bg-transparent text-[13px] outline-none"
                   />
                 </Field>
+                <p className="rounded-2xl bg-violet-100/80 px-3 py-2 text-[12px] font-semibold text-[#4c1d95]">
+                  Pay ₹499 to submit. The fee is adjusted in the stall booking if selected, or refunded if not selected.
+                </p>
                 <div>
                   <p className="mb-2 text-[13px] font-extrabold text-[#2e1065]">
                     Select Category <span className="text-fuchsia-600">*</span>
@@ -299,7 +367,13 @@ export default function ExhibitApplyModal({
               onClick={() => (step === 1 ? goNext() : void submit())}
               className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#6d28d9] to-[#4c1d95] py-3.5 text-[16px] font-extrabold text-white disabled:opacity-60"
             >
-              {step === 1 ? 'Apply Now' : saving ? 'Submitting…' : 'Submit Now'}
+              {step === 1
+                ? 'Apply Now'
+                : saving
+                  ? 'Opening payment…'
+                  : pendingPayment
+                    ? 'Confirm payment'
+                    : 'Pay ₹499'}
               <ArrowRight size={18} />
             </button>
           </>

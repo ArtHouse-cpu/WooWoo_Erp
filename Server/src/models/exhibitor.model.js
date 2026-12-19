@@ -27,6 +27,10 @@ const exhibitorSchema = new mongoose.Schema(
       enum: ['unpaid', 'paid', 'refunded'],
       default: 'unpaid',
     },
+    amountPaid: {type: Number, default: 0, min: 0},
+    razorpayOrderId: {type: String, trim: true, default: ''},
+    razorpayPaymentId: {type: String, trim: true, default: ''},
+    paidAt: {type: Date, default: null},
     status: {
       type: String,
       enum: EXHIBITOR_STATUSES,
@@ -39,5 +43,9 @@ const exhibitorSchema = new mongoose.Schema(
 );
 
 exhibitorSchema.index({exhibitionNumber: 1, prositeUrl: 1}, {unique: true});
+exhibitorSchema.index(
+  {razorpayPaymentId: 1},
+  {unique: true, partialFilterExpression: {razorpayPaymentId: {$type: 'string', $gt: ''}}},
+);
 
 export default mongoose.model('Exhibitor', exhibitorSchema);

@@ -40,6 +40,16 @@ export const createRazorpayOrder = async ({ amount, currency = 'INR', receipt, n
   return order;
 };
 
+export const fetchRazorpayPayment = async paymentId => {
+  const instance = getRazorpayInstance();
+  return instance.payments.fetch(paymentId);
+};
+
+export const captureRazorpayPayment = async (paymentId, amountPaise, currency = 'INR') => {
+  const instance = getRazorpayInstance();
+  return instance.payments.capture(paymentId, amountPaise, currency);
+};
+
 /**
  * Verify Razorpay payment signature.
  * Returns true if valid.
