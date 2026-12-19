@@ -67,6 +67,7 @@ import AllBookings from "@/features/allbookings/AllBookings";
 import GiftCard from "@/features/GiftCard/Pages/GiftCard";
 import InventorypaymentsScreen from "@/features/purchase/pages/InventorypaymentsScreen";
 import ExhibitionTable from "@/features/exhibition-table/ExhibitionTable";
+import ExhibitorTable from "@/features/exhibitor/ExhibitorTable";
 import BookingOverView from "@/features/BookingOverview/BookingOverView";
 import ActivityTimelineScreen from "@/features/purchase/pages/ActivityTimelineScreen";
 import InsightsAnalyticsScreen from "@/features/purchase/pages/InsightsAnalyticsScreen";
@@ -138,6 +139,8 @@ export const router = createBrowserRouter([
           { path: "events/analytics", element: <AnalyticsPage /> },
           { path: "events/settings", element: <EventSettingsPage /> },
           { path: "exhibitiontable", element: <ExhibitionTable/> },
+          { path: "exhibition", element: <ExhibitionTable/> },
+          { path: "exhibitor", element: <ExhibitorTable/> },
           { path: "giftcard", element: <GiftCard /> },
           { path: "quotations", element: <QuotationScreen /> },
           { path: "create-quotation", element: <CreateQuotationScreen /> },
@@ -191,10 +194,6 @@ export const router = createBrowserRouter([
         <SignUpScreen />
       </GuestRoute>
     ),
-  },
-  {
-    path: "/exhibition",
-    element: <ExhibitionTable/>,
   },
   {
     path: "/otp",

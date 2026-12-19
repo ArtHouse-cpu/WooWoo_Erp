@@ -40,6 +40,7 @@ import ActivityPage from './app/activity/ActivityPage';
 import PublicInvoicePage from './app/activity/PublicInvoicePage';
 import HelpScreen from './app/help/HelpScreen'
 import ExhibitionPage from './app/exhibition/ExhibitionPage';
+import ExhibitPage from './app/exhibition/ExhibitPage';
 import SuppliesMarketplacePage from './app/supplies/SuppliesMarketplacePage';
 import PublicProductPage from './app/supplies/PublicProductPage';
 import SpacesMarketplacePage from './app/spaces/SpacesMarketplacePage';
@@ -144,6 +145,7 @@ export default function App() {
             <Route path="/refundterms" element={<RefundTermsPage />} />
             <Route path="/help" element={< HelpScreen/>} />
             <Route path="/exhibition" element={<ExhibitionPage />} />
+            <Route path="/exhibit" element={<ExhibitPage />} />
             <Route path="/woofoo/menu" element={<FoodMenuPage />} />
             <Route path="/food-menu" element={<FoodMenuPage />} />
             <Route path="/menu" element={<FoodMenuPage />} />

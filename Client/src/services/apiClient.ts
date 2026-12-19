@@ -1092,6 +1092,47 @@ export type ExhibitionPassPersonPayload = {
   interests: string[];
 };
 
+export type ExhibitorRecord = {
+  _id: string;
+  name: string;
+  phone: string;
+  dateOfBirth: string;
+  gender: string;
+  city: string;
+  prositeUrl: string;
+  category: string;
+  exhibitionNumber: number;
+  applicationFee: number;
+  paymentStatus: string;
+  status: string;
+  notes: string;
+  source: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export const handleGetExhibitors = async (
+  signal?: AbortSignal,
+): Promise<{ success: boolean; exhibitors: ExhibitorRecord[] }> => {
+  const response = await axiosInstance.get("/api/exhibitor", { signal });
+  return response.data;
+};
+
+export const handleUpdateExhibitor = async (
+  id: string,
+  payload: Partial<Pick<ExhibitorRecord, "status" | "paymentStatus" | "notes" | "name" | "city" | "category" | "prositeUrl">>,
+): Promise<{ success: boolean; data: ExhibitorRecord; whatsappDelivered?: boolean }> => {
+  const response = await axiosInstance.patch(`/api/exhibitor/${id}`, payload);
+  return response.data;
+};
+
+export const handleDeleteExhibitor = async (
+  id: string,
+): Promise<{ success: boolean; message: string }> => {
+  const response = await axiosInstance.delete(`/api/exhibitor/${id}`);
+  return response.data;
+};
+
 export const handleGetExhibitionPasses = async (
   signal?: AbortSignal,
 ): Promise<{ success: boolean; exhibitions: ExhibitionPassRecord[] }> => {

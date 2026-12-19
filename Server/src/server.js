@@ -49,6 +49,8 @@ import additionalServiceRoutes from './routes/additionalService.route.js';
 import publicGiftCardRoutes from './routes/publicGiftCard.route.js';
 import exhibitionRoutes from './routes/exhibition.routes.js';
 import publicExhibitionRoutes from './routes/publicExhibition.route.js';
+import publicExhibitorRoutes from './routes/publicExhibitor.route.js';
+import exhibitorRoutes from './routes/exhibitor.routes.js';
 import publicInvoiceRoutes from './routes/publicInvoice.route.js';
 import allBookingRoutes from './routes/allBooking.route.js';
 import bookingOverviewRoutes from './routes/bookingOverview.route.js';
@@ -185,6 +187,7 @@ app.use('/affiliate', affiliateRoutes);
 app.use('/access', accessRoutes);
 app.use('/public/gift-cards', publicGiftCardRoutes);
 app.use('/public/exhibition', publicExhibitionRoutes);
+app.use('/public/exhibitor', publicExhibitorRoutes);
 app.use('/public/invoices', publicInvoiceRoutes);
 
 //CSP APIs
@@ -208,6 +211,7 @@ app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 
 //Exhibition module
 app.use('/api/exhibition',exhibitionRoutes);
+app.use('/api/exhibitor', exhibitorRoutes);
 
 app.get("/", (req, res) => {
   res.send("🚀 Server is live and running...");

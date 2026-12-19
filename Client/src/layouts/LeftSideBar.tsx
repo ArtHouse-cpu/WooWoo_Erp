@@ -36,6 +36,7 @@ import {
   ScanLine,
   Settings,
   Bell,
+  Ticket,
 } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
@@ -462,6 +463,16 @@ export default function LeftSideBar({
       setOpenMenu("");
     }
 
+    if (currentPath === "/exhibition") {
+      setActiveMenu("exhibition");
+      setOpenMenu("");
+    }
+
+    if (currentPath === "/exhibitor") {
+      setActiveMenu("exhibitor");
+      setOpenMenu("");
+    }
+
     const isSalesRoute = [
       "/pos",
       "/creditnotes",
@@ -542,6 +553,8 @@ export default function LeftSideBar({
 
   const showHome = canPath("/");
   const showInsights = canPath("/insights-analytics");
+  const showExhibition = canPath("/exhibition");
+  const showExhibitor = canPath("/exhibitor");
 
   const handleToggleMenu = (menu: string) => {
     setOpenMenu(openMenu === menu ? "" : menu);
@@ -647,6 +660,40 @@ export default function LeftSideBar({
             <GitGraphIcon size={20} className="text-gray-500" />
             {!isCollapsed && (
               <span className="text-[15px] font-semibold">Insights</span>
+            )}
+          </button>
+        ) : null}
+
+        {showExhibition ? (
+          <button
+            className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 transition-all ${
+              activeMenu === "exhibition" || currentPath === "/exhibition"
+                ? "border-l-4 border-blue-500 bg-gray-100 text-black shadow-sm"
+                : "text-gray-700 hover:bg-gray-50 hover:text-black"
+            }`}
+            onClick={() => handleMenuClick("exhibition", "/exhibition")}
+            title={isCollapsed ? "Exhibition" : undefined}
+          >
+            <Ticket size={20} className="text-gray-500" />
+            {!isCollapsed && (
+              <span className="text-[15px] font-semibold">Exhibition</span>
+            )}
+          </button>
+        ) : null}
+
+        {showExhibitor ? (
+          <button
+            className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 transition-all ${
+              activeMenu === "exhibitor" || currentPath === "/exhibitor"
+                ? "border-l-4 border-blue-500 bg-gray-100 text-black shadow-sm"
+                : "text-gray-700 hover:bg-gray-50 hover:text-black"
+            }`}
+            onClick={() => handleMenuClick("exhibitor", "/exhibitor")}
+            title={isCollapsed ? "Exhibitor" : undefined}
+          >
+            <Users size={20} className="text-gray-500" />
+            {!isCollapsed && (
+              <span className="text-[15px] font-semibold">Exhibitor</span>
             )}
           </button>
         ) : null}

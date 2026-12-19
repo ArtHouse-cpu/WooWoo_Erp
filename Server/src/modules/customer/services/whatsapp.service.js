@@ -2218,3 +2218,75 @@ export const sendMembershipRenewalWhatsApp = async ({
   err.meta = lastError;
   throw err;
 };
+
+/**
+ * Static exhibitor templates. Body and URL buttons have no variables.
+ * `exapply499` after an application, `exselectstall` after admin approval.
+ */
+export const sendExhibitorWhatsApp = async ({to, templateName}) => {
+  const {phoneNumberId, accessToken, language} = getConfig();
+  const name = String(templateName || '').trim();
+  if (!name) {
+    return {channel: 'whatsapp', delivered: false, error: 'Missing template name'};
+  }
+
+  if (!phoneNumberId || !accessToken) {
+    console.log(`[Exhibitor][WhatsApp stub] to=${to} template=${name}`);
+    return {channel: 'whatsapp-stub', delivered: false, templateName: name};
+  }
+
+  const recipient = toWhatsAppRecipient(to);
+  if (!recipient) {
+    return {
+      channel: 'whatsapp',
+      delivered: false,
+      error: 'Invalid mobile number for WhatsApp exhibitor message',
+    };
+  }
+
+  let lastError = null;
+  for (const lang of languageCandidates(language)) {
+    const result = await postTemplateMessage({
+      phoneNumberId,
+      accessToken,
+      payload: {
+        messaging_product: 'whatsapp',
+        recipient_type: 'individual',
+        to: recipient,
+        type: 'template',
+        template: {
+          name,
+          language: {code: lang},
+        },
+      },
+    });
+
+    if (result.ok) {
+      const messageId = result.json?.messages?.[0]?.id || null;
+      console.log(
+        `[Exhibitor][WhatsApp] delivered to=${recipient} template=${name} lang=${lang} id=${messageId}`,
+      );
+      return {
+        channel: 'whatsapp',
+        delivered: true,
+        messageId,
+        templateName: name,
+        language: lang,
+      };
+    }
+
+    lastError = result.json?.error || {message: result.raw, status: result.status};
+    if (!isMissingTemplateError(lastError)) break;
+  }
+
+  console.error(
+    `[Exhibitor][WhatsApp] failed to=${recipient} template=${name}:`,
+    lastError?.message || lastError,
+  );
+  return {
+    channel: 'whatsapp',
+    delivered: false,
+    templateName: name,
+    error: lastError?.message || 'Failed to send exhibitor WhatsApp',
+  };
+};

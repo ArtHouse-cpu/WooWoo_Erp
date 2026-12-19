@@ -1,0 +1,415 @@
+import {useMemo, useState} from 'react';
+import {Link} from 'react-router-dom';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CalendarDays,
+  Check,
+  ChevronDown,
+  Gamepad2,
+  Gift,
+  MapPin,
+  MessageCircle,
+  Palette,
+  Printer,
+  Scissors,
+  Shirt,
+  ShoppingBag,
+  Store,
+  Users,
+  Utensils,
+  Droplets,
+} from 'lucide-react';
+import galleryStall from '@/assets/exhibition/gallery-stall.jpg';
+import galleryMugs from '@/assets/exhibition/gallery-mugs.jpg';
+import galleryPainter from '@/assets/exhibition/gallery-painter.jpg';
+import galleryCrowd from '@/assets/exhibition/gallery-crowd.jpg';
+import galleryJewelry from '@/assets/exhibition/gallery-jewelry.jpg';
+import exhibitorArt from '@/assets/exhibition/exhibitor-art.jpg';
+import exhibitorCraft from '@/assets/exhibition/exhibitor-craft.jpg';
+import exhibitorFashion from '@/assets/exhibition/exhibitor-fashion.jpg';
+import ExhibitApplyModal from '../../components/exhibition/ExhibitApplyModal';
+
+const HELP_WHATSAPP_URL = `https://wa.me/918073988123?text=${encodeURIComponent(
+  'Hi, I need help with stall registration for the 4th Creative Exhibition.',
+)}`;
+
+const stats = [
+  {value: '3', label: 'Exhibitions', icon: CalendarDays},
+  {value: '40+', label: 'Exhibitors', icon: Store},
+  {value: '06+', label: 'Categories', icon: ShoppingBag},
+  {value: '2K+', label: 'Visitors', icon: Users},
+  {value: '₹10L+', label: 'Value Generated', icon: Gift},
+];
+
+const categories = [
+  {label: 'Art', icon: Palette},
+  {label: 'Fashion', icon: Shirt},
+  {label: 'Craft', icon: Scissors},
+  {label: 'Community Creations', icon: Users},
+  {label: 'Games', icon: Gamepad2},
+  {label: 'Supplies', icon: ShoppingBag},
+];
+
+const inclusions = [
+  {label: '5 × 2 ft Stall', detail: '(2 Chairs)', icon: Store},
+  {label: '2 Times Food', detail: '(Coupon will be provided)', icon: Utensils},
+  {label: '4 Water Bottles', detail: '(2 each day)', icon: Droplets},
+  {label: 'Free Branding', detail: '(Prints, Visiting Card)', icon: Printer},
+  {label: 'Surprise Gift', detail: '', icon: Gift},
+];
+
+const steps = [
+  {title: '1. Apply', text: 'Fill in your details and pay ₹499'},
+  {title: '2. Details Submission', text: 'Submit exhibition details with your Atives Prosite URL'},
+  {title: '3. Selection', text: 'Our team reviews your portfolio and confirms your selection'},
+  {title: '4. Stall Confirmation', text: 'Complete stall booking after selection'},
+];
+
+const faqs = [
+  {
+    q: 'What is Atives?',
+    a: 'Atives is the creator platform where artists, makers, and brands publish their work.',
+  },
+  {
+    q: 'What is Atives Prosite?',
+    a: 'An Atives Prosite is your public portfolio page. Share the link so our team can review your work.',
+  },
+  {
+    q: 'Is an Atives Prosite URL mandatory for selection?',
+    a: 'Yes. The Prosite URL is required so the team can review your portfolio before selection.',
+  },
+  {
+    q: 'What is the ₹499 application fee for?',
+    a: '₹499 is the stall application fee. It is adjusted in your stall booking if you are selected.',
+  },
+  {
+    q: 'Is the fee refundable?',
+    a: 'Yes. If you are not selected, the ₹499 application fee is 100% refundable.',
+  },
+  {
+    q: 'How will I know if I’m selected?',
+    a: 'Our team will contact you after reviewing your application and portfolio.',
+  },
+  {
+    q: 'What are the stall details and inclusions?',
+    a: 'A selected stall is 5 × 2 ft with 2 chairs, 2 times food, 4 water bottles, free branding prints, and a surprise gift.',
+  },
+];
+
+const testimonials = [
+  {
+    image: exhibitorArt,
+    role: 'Art Exhibitor',
+    quote: '“Amazing footfall and a super supportive team!”',
+  },
+  {
+    image: exhibitorCraft,
+    role: 'Craft Exhibitor',
+    quote: '“Great exposure, connects and sales!”',
+  },
+  {
+    image: exhibitorFashion,
+    role: 'Fashion Exhibitor',
+    quote: '“The vibe, audience and overall experience was fantastic!”',
+  },
+];
+
+export default function ExhibitPage() {
+  const [applyOpen, setApplyOpen] = useState(false);
+  const [openFaq, setOpenFaq] = useState<number | null>(null);
+  const [galleryOpen, setGalleryOpen] = useState(false);
+
+  const gallery = useMemo(
+    () => [
+      {src: galleryStall, alt: 'Visitors browsing art stalls', wide: true},
+      {src: galleryMugs, alt: 'Hand-painted ceramic mugs'},
+      {src: galleryPainter, alt: 'An artist painting at the exhibition'},
+      {src: galleryCrowd, alt: 'Crowd walking through the exhibition hall'},
+      {src: galleryJewelry, alt: 'Handmade jewellery on display'},
+    ],
+    [],
+  );
+
+  return (
+    <div className="min-h-screen bg-[#f6f1ff] text-[#2e1065]">
+      <header className="sticky top-0 z-30 border-b border-violet-100 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-[480px] items-center justify-between px-4 py-3">
+          <Link
+            to="/exhibition"
+            aria-label="Back to exhibition"
+            className="grid h-9 w-9 place-items-center rounded-full text-[#4c1d95]"
+          >
+            <ArrowLeft size={22} />
+          </Link>
+          <h1 className="text-[17px] font-extrabold tracking-tight text-[#3b0764]">
+            Register to Exhibit
+          </h1>
+          <a
+            href={HELP_WHATSAPP_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-white px-2.5 py-1 text-[12px] font-bold text-emerald-600"
+          >
+            <MessageCircle size={14} />
+            Help
+          </a>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-[480px] px-4 pb-28 pt-3">
+        <section className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-[#5b21b6] via-[#6d28d9] to-[#7c3aed] px-5 py-6 text-white shadow-[0_16px_30px_rgba(91,33,182,0.28)]">
+          <span className="absolute -right-6 -top-8 h-28 w-28 rounded-full bg-white/10" />
+          <span className="absolute -bottom-10 right-8 h-24 w-24 rounded-full bg-[#c4b5fd]/30" />
+          <p className="relative font-serif text-[34px] font-black italic leading-none text-[#f5c518]">
+            4<sup className="text-[0.45em] not-italic">th</sup>
+          </p>
+          <p className="relative mt-1 font-serif text-[32px] font-black leading-none">Creative</p>
+          <p className="relative text-[30px] font-extrabold leading-none text-[#fbbf24]">Exhibition</p>
+          <p className="relative mt-3 text-[11px] font-bold tracking-[0.14em] text-white/90">
+            ART • FASHION • CRAFT • COMMUNITY
+          </p>
+        </section>
+
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <div className="flex items-center gap-2 rounded-2xl bg-white px-3 py-2.5 shadow-sm">
+            <CalendarDays size={16} className="text-[#7c3aed]" />
+            <span className="text-[12px] font-extrabold">23rd &amp; 24th Jan ’27</span>
+          </div>
+          <div className="flex items-center gap-2 rounded-2xl bg-white px-3 py-2.5 shadow-sm">
+            <MapPin size={16} className="text-[#7c3aed]" />
+            <span className="text-[12px] font-extrabold">WooWoo Art House</span>
+          </div>
+        </div>
+
+        <section className="mt-3 rounded-[22px] bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[16px] font-extrabold text-[#3b0764]">Our Exhibition Journey</h2>
+            <span className="rounded-full bg-violet-100 px-2.5 py-1 text-[11px] font-bold text-[#6d28d9]">
+              Since 2024
+            </span>
+          </div>
+          <div className="mt-3 grid grid-cols-5 gap-1">
+            {stats.map(item => {
+              const Icon = item.icon;
+              return (
+                <div key={item.label} className="text-center">
+                  <span className="mx-auto grid h-8 w-8 place-items-center rounded-xl bg-violet-50 text-[#7c3aed]">
+                    <Icon size={15} />
+                  </span>
+                  <p className="mt-1 text-[13px] font-black text-[#3b0764]">{item.value}</p>
+                  <p className="text-[9px] font-semibold leading-tight text-slate-500">{item.label}</p>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <div className="mt-3 flex items-center justify-center gap-2 rounded-full bg-violet-100 px-4 py-2.5 text-[13px] font-extrabold text-[#5b21b6]">
+          <Store size={16} />
+          Only 10 Stalls Available
+        </div>
+
+        <section className="mt-4">
+          <div className="flex items-end justify-between">
+            <h2 className="text-[16px] font-extrabold text-[#3b0764]">Exhibit Categories</h2>
+            <span className="text-[11px] font-semibold text-violet-400">Choose your category</span>
+          </div>
+          <div className="mt-2 grid grid-cols-6 gap-1.5">
+            {categories.map(item => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.label}
+                  type="button"
+                  onClick={() => setApplyOpen(true)}
+                  className="rounded-2xl bg-white px-1 py-2 text-center shadow-sm"
+                >
+                  <Icon size={18} className="mx-auto text-[#7c3aed]" />
+                  <span className="mt-1 block text-[9px] font-bold leading-tight text-[#4c1d95]">
+                    {item.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="mt-4">
+          <p className="mb-2 text-center">
+            <span className="rounded-full bg-[#fbbf24] px-2.5 py-0.5 text-[10px] font-black text-[#3b0764]">
+              Flat ₹1,000 OFF
+            </span>
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <div className="rounded-[20px] bg-white p-3 shadow-sm">
+              <p className="text-[22px] font-black text-[#3b0764]">₹4,999</p>
+              <p className="text-[12px] font-semibold text-slate-500">Regular</p>
+            </div>
+            <div className="rounded-[20px] bg-gradient-to-br from-[#6d28d9] to-[#4c1d95] p-3 text-white shadow-sm">
+              <p className="text-[22px] font-black">₹3,999</p>
+              <p className="text-[12px] font-semibold text-white/80">For Premium Members</p>
+            </div>
+          </div>
+        </section>
+
+        <section className="mt-4 rounded-[22px] bg-white p-4 shadow-sm">
+          <h2 className="text-[16px] font-extrabold text-[#3b0764]">What’s Included</h2>
+          <div className="mt-3 grid grid-cols-5 gap-1">
+            {inclusions.map(item => {
+              const Icon = item.icon;
+              return (
+                <div key={item.label} className="text-center">
+                  <Icon size={18} className="mx-auto text-[#7c3aed]" />
+                  <p className="mt-1 text-[9px] font-extrabold leading-tight text-[#3b0764]">{item.label}</p>
+                  {item.detail ? (
+                    <p className="text-[8px] font-semibold leading-tight text-slate-400">{item.detail}</p>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <ApplyButton onClick={() => setApplyOpen(true)} />
+        <FeeNote />
+
+        <section className="mt-5 rounded-[22px] bg-white p-4 shadow-sm">
+          <div className="flex items-start justify-between">
+            <div>
+              <h2 className="text-[18px] font-black text-[#3b0764]">Gallery</h2>
+              <p className="text-[12px] font-semibold text-slate-500">
+                Highlights from Our Previous Exhibitions
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setGalleryOpen(open => !open)}
+              className="text-[12px] font-bold text-[#7c3aed]"
+            >
+              {galleryOpen ? 'Show less' : 'View All ›'}
+            </button>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <img
+              src={gallery[0].src}
+              alt={gallery[0].alt}
+              className="h-[168px] w-full rounded-2xl object-cover"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              {gallery.slice(1).map((item, index) => (
+                <div key={item.alt} className="relative">
+                  <img src={item.src} alt={item.alt} className="h-[80px] w-full rounded-xl object-cover" />
+                  {index === 3 && !galleryOpen ? (
+                    <span className="absolute inset-0 grid place-items-center rounded-xl bg-[#4c1d95]/55 text-[11px] font-extrabold text-white">
+                      +24 More
+                    </span>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          </div>
+          {galleryOpen ? (
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {gallery.map(item => (
+                <img
+                  key={`all-${item.alt}`}
+                  src={item.src}
+                  alt={item.alt}
+                  className="h-28 w-full rounded-xl object-cover"
+                />
+              ))}
+            </div>
+          ) : null}
+        </section>
+
+        <section className="mt-4 rounded-[22px] bg-white p-4 shadow-sm">
+          <div className="flex items-start justify-between">
+            <div>
+              <h2 className="text-[18px] font-black text-[#3b0764]">Happy Exhibitors</h2>
+              <p className="text-[12px] font-semibold text-slate-500">What Our Exhibitors Say</p>
+            </div>
+          </div>
+          <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+            {testimonials.map(item => (
+              <article key={item.role} className="w-[148px] shrink-0 rounded-2xl bg-[#faf7ff] p-2">
+                <img src={item.image} alt={item.role} className="h-28 w-full rounded-xl object-cover" />
+                <p className="mt-2 text-center text-[10px] font-extrabold text-[#6d28d9]">{item.role}</p>
+                <p className="mt-1 text-center text-[11px] font-semibold leading-snug text-[#3b0764]">
+                  {item.quote}
+                </p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className="mt-4 rounded-[22px] bg-white p-4 shadow-sm">
+          <h2 className="text-[18px] font-black text-[#3b0764]">Stall Registration Process</h2>
+          <p className="text-[12px] font-semibold text-slate-500">
+            Get selected and confirm your stall in 4 simple steps.
+          </p>
+          <ol className="mt-3 space-y-3">
+            {steps.map(step => (
+              <li key={step.title} className="rounded-2xl bg-violet-50 px-3 py-2.5">
+                <p className="text-[13px] font-extrabold text-[#4c1d95]">{step.title}</p>
+                <p className="text-[12px] font-medium text-slate-600">{step.text}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section className="mt-4 rounded-[22px] bg-white p-4 shadow-sm">
+          <h2 className="text-[18px] font-black text-[#3b0764]">FAQs</h2>
+          <div className="mt-2 divide-y divide-violet-100">
+            {faqs.map((item, index) => {
+              const open = openFaq === index;
+              return (
+                <div key={item.q}>
+                  <button
+                    type="button"
+                    onClick={() => setOpenFaq(open ? null : index)}
+                    className="flex w-full items-center justify-between gap-3 py-3 text-left"
+                  >
+                    <span className="text-[13px] font-extrabold text-[#4c1d95]">{item.q}</span>
+                    <ChevronDown
+                      size={16}
+                      className={`shrink-0 text-[#7c3aed] transition ${open ? 'rotate-180' : ''}`}
+                    />
+                  </button>
+                  {open ? <p className="pb-3 text-[12px] leading-relaxed text-slate-600">{item.a}</p> : null}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <ApplyButton onClick={() => setApplyOpen(true)} />
+        <FeeNote />
+      </main>
+
+      <ExhibitApplyModal open={applyOpen} onClose={() => setApplyOpen(false)} />
+    </div>
+  );
+}
+
+function ApplyButton({onClick}: {onClick: () => void}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#6d28d9] to-[#4c1d95] py-3.5 text-[16px] font-extrabold text-white shadow-[0_12px_24px_rgba(76,29,149,0.28)]"
+    >
+      Apply Now (₹499)
+      <ArrowRight size={18} />
+    </button>
+  );
+}
+
+function FeeNote() {
+  return (
+    <p className="mt-2 flex items-start gap-2 px-1 text-[11px] font-semibold leading-snug text-[#5b21b6]">
+      <Check size={14} className="mt-0.5 shrink-0" />
+      ₹499 will be adjusted in your stall booking if selected, OR 100% refundable if not selected.
+    </p>
+  );
+}

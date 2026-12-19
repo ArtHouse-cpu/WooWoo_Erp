@@ -20,6 +20,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 import logo from "@/assets/woo_woo_art_house_logo_full.png";
@@ -47,10 +48,6 @@ import { getErrorMessage } from "../../services/axios";
 
 const HELP_WHATSAPP_URL = `https://wa.me/918073988123?text=${encodeURIComponent(
   "Hi, I need help with the free entry pass for the 4th Creative Exhibition.",
-)}`;
-
-const EXHIBIT_WHATSAPP_URL = `https://wa.me/918073988123?text=${encodeURIComponent(
-  "Hi, I want to register to exhibit my work at the 4th Creative Exhibition on 23 and 24 January 2027.",
 )}`;
 
 const journeyStats: {
@@ -187,11 +184,9 @@ const Exhibition = () => {
                   Help on WhatsApp
                 </a>
 
-                <a
+                <Link
                   role="menuitem"
-                  href={EXHIBIT_WHATSAPP_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  to="/exhibit"
                   onClick={() => setMenuOpen(false)}
                   className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-[#1c1917] hover:bg-violet-50"
                 >
@@ -199,7 +194,7 @@ const Exhibition = () => {
                     <Store size={16} />
                   </span>
                   Register to exhibit
-                </a>
+                </Link>
 
                 <button
                   type="button"
@@ -326,10 +321,8 @@ const Exhibition = () => {
           </ul>
 
           <div className="mt-6 grid grid-cols-2 gap-3">
-            <a
-              href={EXHIBIT_WHATSAPP_URL}
-              target="_blank"
-              rel="noopener noreferrer"
+            <Link
+              to="/exhibit"
               className="group flex items-center gap-2 rounded-[22px] bg-gradient-to-br from-[#7c5cff] to-[#5b35e8] px-3 py-3.5 text-white shadow-[0_12px_24px_rgba(91,53,232,0.28)] transition hover:brightness-105 active:scale-[0.99]"
             >
               <Store className="h-7 w-7 shrink-0" strokeWidth={1.75} />
@@ -340,7 +333,7 @@ const Exhibition = () => {
                 </span>
               </span>
               <ChevronRight className="h-5 w-5 shrink-0 transition group-hover:translate-x-0.5" />
-            </a>
+            </Link>
 
             <button
               type="button"

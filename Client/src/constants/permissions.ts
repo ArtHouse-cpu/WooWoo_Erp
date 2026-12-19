@@ -626,6 +626,8 @@ export const MENU_PERMISSION_MAP: Record<string, Permission | Permission[]> = {
   "/affiliate-program": PERMISSIONS.AFFILIATE_READ,
   "/staffCommission": PERMISSIONS.STAFF_COMMISSION_READ,
   "/exhibitiontable": PERMISSIONS.EXHIBITION_READ,
+  "/exhibition": PERMISSIONS.EXHIBITION_READ,
+  "/exhibitor": PERMISSIONS.EXHIBITION_READ,
   "/access": PERMISSIONS.ACCESS_READ,
 };
 

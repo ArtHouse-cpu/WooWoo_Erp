@@ -1,0 +1,228 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { RefreshCw, Trash2 } from "lucide-react";
+import { toast } from "react-toastify";
+import {
+  handleDeleteExhibitor,
+  handleGetExhibitors,
+  handleUpdateExhibitor,
+  type ExhibitorRecord,
+} from "@/services/apiClient";
+import { PERMISSIONS } from "@/constants/permissions";
+import { usePermission } from "@/hooks/usePermission";
+
+const STATUSES = ["pending", "selected", "rejected", "confirmed"] as const;
+
+const getErrorMessage = (error: unknown, fallback: string) => {
+  const err = error as { response?: { data?: { message?: string } } };
+  return err?.response?.data?.message || fallback;
+};
+
+const formatDate = (value?: string) => {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+};
+
+export default function ExhibitorTable() {
+  const [rows, setRows] = useState<ExhibitorRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("");
+  const { can } = usePermission();
+  const canUpdate = can(PERMISSIONS.EXHIBITION_UPDATE);
+  const canDelete = can(PERMISSIONS.EXHIBITION_DELETE);
+
+  const load = useCallback(async (signal?: AbortSignal) => {
+    setLoading(true);
+    try {
+      const res = await handleGetExhibitors(signal);
+      setRows(res.exhibitors || []);
+    } catch (error) {
+      if ((error as { code?: string })?.code === "ERR_CANCELED") return;
+      toast.error(getErrorMessage(error, "Failed to load exhibitors."));
+    } finally {
+      if (!signal?.aborted) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
+
+  const visible = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return rows.filter((row) => {
+      if (status && row.status !== status) return false;
+      if (!query) return true;
+      return [row.name, row.phone, row.city, row.category, row.prositeUrl, row.gender]
+        .join(" ")
+        .toLowerCase()
+        .includes(query);
+    });
+  }, [rows, search, status]);
+
+  const updateStatus = async (id: string, next: string) => {
+    try {
+      const res = await handleUpdateExhibitor(id, { status: next });
+      setRows((prev) => prev.map((row) => (row._id === id ? res.data : row)));
+      if (res.whatsappDelivered === false) {
+        toast.error("Status updated, but the WhatsApp confirmation was not sent.");
+      } else if (res.whatsappDelivered) {
+        toast.success("Status updated and WhatsApp confirmation sent.");
+      } else {
+        toast.success("Status updated");
+      }
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Could not update status."));
+    }
+  };
+
+  const remove = async (id: string, name: string) => {
+    if (!window.confirm(`Delete application from ${name}?`)) return;
+    try {
+      await handleDeleteExhibitor(id);
+      setRows((prev) => prev.filter((row) => row._id !== id));
+      toast.success("Exhibitor deleted");
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Could not delete exhibitor."));
+    }
+  };
+
+  return (
+    <div className="space-y-4 p-3 sm:p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900">Exhibitors</h1>
+          <p className="text-sm text-slate-500">
+            Stall applications for the 4th Creative Exhibition
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void load()}
+          className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700"
+        >
+          <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
+          Refresh
+        </button>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search name, city, category, Prosite"
+          className="h-10 min-w-[220px] flex-1 rounded-lg border border-slate-200 px-3 text-sm"
+        />
+        <select
+          value={status}
+          onChange={(e) => setStatus(e.target.value)}
+          className="h-10 rounded-lg border border-slate-200 px-3 text-sm"
+        >
+          <option value="">All statuses</option>
+          {STATUSES.map((item) => (
+            <option key={item} value={item}>
+              {item}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+        <table className="min-w-full text-left text-sm">
+          <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+            <tr>
+              <th className="px-3 py-3">Name</th>
+              <th className="px-3 py-3">City</th>
+              <th className="px-3 py-3">Category</th>
+              <th className="px-3 py-3">Prosite</th>
+              <th className="px-3 py-3">Fee</th>
+              <th className="px-3 py-3">Status</th>
+              <th className="px-3 py-3">Applied</th>
+              <th className="px-3 py-3">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr>
+                <td colSpan={8} className="px-3 py-8 text-center text-slate-500">
+                  Loading exhibitors…
+                </td>
+              </tr>
+            ) : visible.length === 0 ? (
+              <tr>
+                <td colSpan={8} className="px-3 py-8 text-center text-slate-500">
+                  No exhibitor applications yet.
+                </td>
+              </tr>
+            ) : (
+              visible.map((row) => (
+                <tr key={row._id} className="border-t border-slate-100">
+                  <td className="px-3 py-3">
+                    <div className="font-semibold text-slate-900">{row.name}</div>
+                    <div className="text-xs text-slate-500">
+                      {row.phone || "No WhatsApp"} · {row.gender} · {row.dateOfBirth}
+                    </div>
+                  </td>
+                  <td className="px-3 py-3">{row.city}</td>
+                  <td className="px-3 py-3">{row.category}</td>
+                  <td className="px-3 py-3">
+                    <a
+                      href={row.prositeUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-violet-700 underline-offset-2 hover:underline"
+                    >
+                      {row.prositeUrl.replace(/^https?:\/\//, "")}
+                    </a>
+                  </td>
+                  <td className="px-3 py-3">
+                    ₹{row.applicationFee}
+                    <div className="text-xs text-slate-500">{row.paymentStatus}</div>
+                  </td>
+                  <td className="px-3 py-3">
+                    {canUpdate ? (
+                      <select
+                        value={row.status}
+                        onChange={(e) => void updateStatus(row._id, e.target.value)}
+                        className="rounded-md border border-slate-200 px-2 py-1 text-xs"
+                      >
+                        {STATUSES.map((item) => (
+                          <option key={item} value={item}>
+                            {item}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      row.status
+                    )}
+                  </td>
+                  <td className="px-3 py-3 whitespace-nowrap">{formatDate(row.createdAt)}</td>
+                  <td className="px-3 py-3">
+                    {canDelete ? (
+                      <button
+                        type="button"
+                        onClick={() => void remove(row._id, row.name)}
+                        className="rounded-md p-1.5 text-red-600 hover:bg-red-50"
+                        aria-label={`Delete ${row.name}`}
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    ) : null}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

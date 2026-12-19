@@ -1,0 +1,323 @@
+import {useState, type ReactNode} from 'react';
+import {
+  ArrowRight,
+  CalendarDays,
+  Check,
+  Gamepad2,
+  Gem,
+  Link2,
+  MapPin,
+  Palette,
+  Scissors,
+  Shirt,
+  Store,
+  User,
+  Utensils,
+  X,
+} from 'lucide-react';
+import {submitExhibitorApplication} from '../../services/exhibitor.service';
+import {getErrorMessage} from '../../services/axios';
+
+const HELP_WHATSAPP_URL = `https://wa.me/918073988123?text=${encodeURIComponent(
+  'Hi, I need help with my stall application for the 4th Creative Exhibition.',
+)}`;
+
+const CATEGORIES = [
+  {label: 'Art', icon: Palette},
+  {label: 'Craft', icon: Scissors},
+  {label: 'Fashion', icon: Shirt},
+  {label: 'Accessories', icon: Gem},
+  {label: 'Food', icon: Utensils},
+  {label: 'Games', icon: Gamepad2},
+] as const;
+
+type Gender = 'Male' | 'Female' | 'Other';
+
+export default function ExhibitApplyModal({
+  open,
+  onClose,
+}: {
+  open: boolean;
+  onClose: () => void;
+}) {
+  const [step, setStep] = useState<1 | 2 | 'done'>(1);
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [dateOfBirth, setDateOfBirth] = useState('');
+  const [gender, setGender] = useState<Gender | ''>('');
+  const [city, setCity] = useState('');
+  const [prositeUrl, setPrositeUrl] = useState('');
+  const [category, setCategory] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  if (!open) return null;
+
+  const resetAndClose = () => {
+    setStep(1);
+    setName('');
+    setPhone('');
+    setDateOfBirth('');
+    setGender('');
+    setCity('');
+    setPrositeUrl('');
+    setCategory('');
+    setError('');
+    setSaving(false);
+    onClose();
+  };
+
+  const goNext = () => {
+    const digits = phone.replace(/\D/g, '');
+    if (!name.trim() || !/^[6-9]\d{9}$/.test(digits) || !dateOfBirth || !gender || !city.trim()) {
+      setError('Fill in your name, 10-digit WhatsApp number, date of birth, gender, and city.');
+      return;
+    }
+    setError('');
+    setStep(2);
+  };
+
+  const submit = async () => {
+    if (!prositeUrl.trim() || !category) {
+      setError('Add your Atives Prosite URL and select a category.');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      await submitExhibitorApplication({
+        name: name.trim(),
+        phone: phone.replace(/\D/g, ''),
+        dateOfBirth,
+        gender: gender as Gender,
+        city: city.trim(),
+        prositeUrl: prositeUrl.trim(),
+        category,
+      });
+      setStep('done');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Could not submit your application. Please try again.'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4">
+      <div className="relative max-h-[94dvh] w-full max-w-[480px] overflow-y-auto rounded-t-[28px] bg-[#faf7ff] px-5 pb-6 pt-4 shadow-2xl sm:rounded-[28px]">
+        <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-violet-200" />
+        <button
+          type="button"
+          onClick={resetAndClose}
+          aria-label="Close"
+          className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full bg-white text-[#6d28d9] shadow-sm"
+        >
+          <X size={16} />
+        </button>
+
+        {step === 'done' ? (
+          <div className="pt-6 text-center">
+            <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-emerald-100 text-emerald-600">
+              <Check size={32} strokeWidth={3} />
+            </div>
+            <h2 className="mt-4 text-[26px] font-black text-[#4c1d95]">Application Submitted!</h2>
+            <p className="mx-auto mt-2 max-w-[280px] text-[14px] font-medium text-slate-500">
+              Your exhibition application has been received and is under review.
+            </p>
+            <div className="mt-4 space-y-2 rounded-2xl bg-violet-100/70 p-3 text-left">
+              <div className="flex gap-3">
+                <Store className="mt-0.5 shrink-0 text-[#6d28d9]" size={20} />
+                <div>
+                  <p className="text-[13px] font-extrabold text-[#4c1d95]">If Selected</p>
+                  <p className="text-[12px] text-slate-600">
+                    Our team will contact you for stall confirmation with the remaining payment.
+                  </p>
+                </div>
+              </div>
+              <div className="flex gap-3 border-t border-violet-200 pt-2">
+                <span className="text-[18px] font-black text-[#6d28d9]">₹</span>
+                <div>
+                  <p className="text-[13px] font-extrabold text-[#4c1d95]">If Not Selected</p>
+                  <p className="text-[12px] text-slate-600">Your ₹499 will be fully refunded.</p>
+                </div>
+              </div>
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <a
+                href={HELP_WHATSAPP_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-full border border-[#6d28d9] py-3 text-[14px] font-extrabold text-[#6d28d9]"
+              >
+                Contact Us
+              </a>
+              <button
+                type="button"
+                onClick={resetAndClose}
+                className="rounded-full bg-gradient-to-r from-[#6d28d9] to-[#4c1d95] py-3 text-[14px] font-extrabold text-white"
+              >
+                Got It
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="flex items-center gap-3 pr-8">
+              <span className="text-[13px] font-extrabold text-[#6d28d9]">Step {step} of 2</span>
+              <div className="flex flex-1 items-center gap-2">
+                <span className={`grid h-7 w-7 place-items-center rounded-full text-[12px] font-black ${step === 1 ? 'bg-[#6d28d9] text-white' : 'border border-violet-300 text-[#6d28d9]'}`}>
+                  1
+                </span>
+                <span className="h-1 flex-1 rounded-full bg-[#6d28d9]" />
+                <span className={`grid h-7 w-7 place-items-center rounded-full text-[12px] font-black ${step === 2 ? 'bg-[#6d28d9] text-white' : 'border border-violet-300 text-[#6d28d9]'}`}>
+                  2
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-4 flex items-center gap-3">
+              <span className="grid h-12 w-12 place-items-center rounded-2xl bg-violet-100 text-[#6d28d9]">
+                {step === 1 ? <Store size={22} /> : <Link2 size={22} />}
+              </span>
+              <div>
+                <h2 className="text-[22px] font-black text-[#2e1065]">
+                  {step === 1 ? 'Exhibitor Details' : 'Exhibition Details'}
+                </h2>
+                <p className="text-[13px] font-medium text-slate-500">
+                  {step === 1
+                    ? 'Let’s start your stall application.'
+                    : 'Add your portfolio and select your category.'}
+                </p>
+              </div>
+            </div>
+
+            {step === 1 ? (
+              <div className="mt-4 space-y-3">
+                <Field label="Exhibitor Name">
+                  <User size={16} className="text-violet-400" />
+                  <input
+                    value={name}
+                    onChange={e => setName(e.target.value)}
+                    placeholder="Enter your full name"
+                    className="w-full bg-transparent text-[14px] outline-none"
+                  />
+                </Field>
+                <Field label="WhatsApp Number">
+                  <input
+                    value={phone}
+                    onChange={e => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                    inputMode="numeric"
+                    placeholder="10-digit WhatsApp number"
+                    className="w-full bg-transparent text-[14px] outline-none"
+                  />
+                </Field>
+                <div className="grid grid-cols-2 gap-2">
+                  <Field label="Date of Birth">
+                    <CalendarDays size={16} className="text-violet-400" />
+                    <input
+                      type="date"
+                      value={dateOfBirth}
+                      onChange={e => setDateOfBirth(e.target.value)}
+                      className="w-full bg-transparent text-[13px] outline-none"
+                    />
+                  </Field>
+                  <div>
+                    <p className="mb-1 text-[13px] font-extrabold text-[#2e1065]">
+                      Gender <span className="text-fuchsia-600">*</span>
+                    </p>
+                    <div className="flex h-[46px] overflow-hidden rounded-2xl border border-violet-200 bg-white">
+                      {(['Male', 'Female', 'Other'] as Gender[]).map(option => (
+                        <button
+                          key={option}
+                          type="button"
+                          onClick={() => setGender(option)}
+                          className={`flex-1 text-[11px] font-bold ${
+                            gender === option ? 'bg-violet-100 text-[#5b21b6]' : 'text-slate-500'
+                          }`}
+                        >
+                          {option}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <Field label="City">
+                  <MapPin size={16} className="text-violet-400" />
+                  <input
+                    value={city}
+                    onChange={e => setCity(e.target.value)}
+                    placeholder="Enter your city"
+                    className="w-full bg-transparent text-[14px] outline-none"
+                  />
+                </Field>
+              </div>
+            ) : (
+              <div className="mt-4 space-y-3">
+                <Field label="Atives Prosite URL">
+                  <Link2 size={16} className="text-violet-400" />
+                  <input
+                    value={prositeUrl}
+                    onChange={e => setPrositeUrl(e.target.value)}
+                    placeholder="https://1atives.com/pro/your-name"
+                    className="w-full bg-transparent text-[13px] outline-none"
+                  />
+                </Field>
+                <div>
+                  <p className="mb-2 text-[13px] font-extrabold text-[#2e1065]">
+                    Select Category <span className="text-fuchsia-600">*</span>
+                  </p>
+                  <div className="grid grid-cols-3 gap-2">
+                    {CATEGORIES.map(item => {
+                      const Icon = item.icon;
+                      const active = category === item.label;
+                      return (
+                        <button
+                          key={item.label}
+                          type="button"
+                          onClick={() => setCategory(item.label)}
+                          className={`flex items-center justify-center gap-1.5 rounded-2xl border px-2 py-3 text-[12px] font-extrabold ${
+                            active
+                              ? 'border-[#6d28d9] bg-violet-100 text-[#4c1d95]'
+                              : 'border-violet-100 bg-white text-[#4c1d95]'
+                          }`}
+                        >
+                          <Icon size={15} />
+                          {item.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {error ? <p className="mt-3 text-[12px] font-semibold text-red-600">{error}</p> : null}
+
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => (step === 1 ? goNext() : void submit())}
+              className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#6d28d9] to-[#4c1d95] py-3.5 text-[16px] font-extrabold text-white disabled:opacity-60"
+            >
+              {step === 1 ? 'Apply Now' : saving ? 'Submitting…' : 'Submit Now'}
+              <ArrowRight size={18} />
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Field({label, children}: {label: string; children: ReactNode}) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-[13px] font-extrabold text-[#2e1065]">
+        {label} <span className="text-fuchsia-600">*</span>
+      </span>
+      <span className="flex h-[46px] items-center gap-2 rounded-2xl border border-violet-200 bg-white px-3">
+        {children}
+      </span>
+    </label>
+  );
+}
