@@ -606,7 +606,7 @@ export function ProgramsBottomSheet({
   const [isJoinModalOpen, setIsJoinModalOpen] = useState(false);
   const [isHapJoinOpen, setIsHapJoinOpen] = useState(false);
   const [isCvpJoinOpen, setIsCvpJoinOpen] = useState(false);
-  const [cvpShareOpen, setCvpShareOpen] = useState(false);
+  const [programShareOpen, setProgramShareOpen] = useState(false);
   const [cvpApplication, setCvpApplication] = useState<CvpApplication | null>(null);
   const [cvpLoaded, setCvpLoaded] = useState(false);
   const [cspProducts, setCspProducts] = useState<CspProgramProduct[]>([]);
@@ -955,11 +955,11 @@ export function ProgramsBottomSheet({
                 </div>
 
                 <div className="flex shrink-0 items-center gap-2">
-                {activeTab === "cvp" ? (
+                {activeTab === "csp" || activeTab === "hap" || activeTab === "cvp" ? (
                   <button
                     type="button"
-                    onClick={() => setCvpShareOpen(true)}
-                    aria-label="Share CVP"
+                    onClick={() => setProgramShareOpen(true)}
+                    aria-label={`Share ${activeTab.toUpperCase()}`}
                     className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-[#111111] transition hover:bg-slate-50 cursor-pointer"
                   >
                     <Share2 className="h-4 w-4" strokeWidth={2.4} />
@@ -972,7 +972,7 @@ export function ProgramsBottomSheet({
                     className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#0A0F1D] px-3.5 py-2 text-[12.5px] font-extrabold text-white transition hover:bg-[#1B2438] cursor-pointer"
                   >
                     <Home className="h-4 w-4" strokeWidth={2.4} />
-                    <span>Home</span>
+                    
                   </button>
                 ) : (
                   <button
@@ -1573,7 +1573,11 @@ export function ProgramsBottomSheet({
           }
         }}
       />
-      <CvpShareModal isOpen={cvpShareOpen} onClose={() => setCvpShareOpen(false)} />
+      <ProgramShareModal
+        program={activeTab === "csp" || activeTab === "hap" || activeTab === "cvp" ? activeTab : null}
+        isOpen={programShareOpen}
+        onClose={() => setProgramShareOpen(false)}
+      />
       <CvpJoinModal
         isOpen={isCvpJoinOpen}
         onClose={() => setIsCvpJoinOpen(false)}
@@ -1591,13 +1595,50 @@ export function ProgramsBottomSheet({
   );
 }
 
-const cvpShareUrl = () =>
-  typeof window === "undefined" ? "/programs/cvp" : `${window.location.origin}/programs/cvp`;
+const PROGRAM_SHARE = {
+  csp: {
+    short: "CSP",
+    name: "Creative Sailor Program",
+    path: "/programs/csp",
+  },
+  hap: {
+    short: "HAP",
+    name: "House Affiliate Program",
+    path: "/programs/hap",
+  },
+  cvp: {
+    short: "CVP",
+    name: "Community Volunteering Program",
+    path: "/programs/cvp",
+  },
+} as const;
 
-function CvpShareModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+type ShareProgram = keyof typeof PROGRAM_SHARE;
+
+const programShareUrl = (program: ShareProgram) => {
+  const path = PROGRAM_SHARE[program].path;
+  return typeof window === "undefined" ? path : `${window.location.origin}${path}`;
+};
+
+function ProgramShareModal({
+  program,
+  isOpen,
+  onClose,
+}: {
+  program: ShareProgram | null;
+  isOpen: boolean;
+  onClose: () => void;
+}) {
   const [copied, setCopied] = useState(false);
-  const url = cvpShareUrl();
-  const shareText = `Join the Community Volunteering Program (CVP) at WooWoo Art House:\n${url}`;
+  const details = program ? PROGRAM_SHARE[program] : null;
+  const url = program ? programShareUrl(program) : "";
+  const shareText = details
+    ? `Join the ${details.name} (${details.short}) at WooWoo Art House:\n${url}`
+    : "";
+
+  useEffect(() => {
+    setCopied(false);
+  }, [isOpen, program]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -1609,6 +1650,7 @@ function CvpShareModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => vo
   }, [isOpen, onClose]);
 
   const copyLink = async () => {
+    if (!url) return;
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
@@ -1620,10 +1662,11 @@ function CvpShareModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => vo
   };
 
   const shareMore = async () => {
+    if (!details) return;
     if (typeof navigator.share === "function") {
       try {
         await navigator.share({
-          title: "Community Volunteering Program",
+          title: details.name,
           text: shareText,
           url,
         });
@@ -1638,7 +1681,7 @@ function CvpShareModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => vo
 
   return (
     <AnimatePresence>
-      {isOpen ? (
+      {isOpen && details ? (
         <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:p-4">
           <motion.div
             initial={{ opacity: 0 }}
@@ -1660,8 +1703,8 @@ function CvpShareModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => vo
                   <Share2 className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-extrabold text-[#111111]">Share CVP</h3>
-                  <p className="text-xs font-semibold text-slate-500">Community Volunteering Program</p>
+                  <h3 className="text-base font-extrabold text-[#111111]">Share {details.short}</h3>
+                  <p className="text-xs font-semibold text-slate-500">{details.name}</p>
                 </div>
               </div>
               <button

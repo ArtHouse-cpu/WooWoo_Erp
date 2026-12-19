@@ -3,22 +3,37 @@ import {
   CalendarDays,
   ChevronRight,
   Gamepad2,
+  Heart,
   Menu,
   MessageCircle,
+  Music,
   Palette,
   QrCode,
   ShoppingBag,
+  Sparkles,
   Store,
   Ticket,
+  TrendingUp,
   Users,
   Utensils,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 import logo from "@/assets/woo_woo_art_house_logo_full.png";
 import venueNight from "@/assets/exhibition/venue-hero.jpg";
+import journeyGallery from "@/assets/exhibition/journey-gallery.jpg";
+import journeyCrowd from "@/assets/exhibition/journey-crowd.jpg";
+import journeyPottery from "@/assets/exhibition/journey-pottery.jpg";
+import visitArt from "@/assets/exhibition/visit-art.jpg";
+import visitLifestyle from "@/assets/exhibition/visit-lifestyle.jpg";
+import visitWorkshop from "@/assets/exhibition/visit-workshop.jpg";
+import visitFood from "@/assets/exhibition/visit-food.jpg";
+import visitGames from "@/assets/exhibition/visit-games.jpg";
+import visitMusic from "@/assets/exhibition/visit-music.jpg";
+import visitSupplies from "@/assets/exhibition/visit-supplies.jpg";
 import EntryPassFormModal from "../../components/exhibition/EntryPassFormModal";
 import EntryPassPreviewModal from "../../components/exhibition/EntryPassPreviewModal";
 import {
@@ -37,6 +52,38 @@ const HELP_WHATSAPP_URL = `https://wa.me/918073988123?text=${encodeURIComponent(
 const EXHIBIT_WHATSAPP_URL = `https://wa.me/918073988123?text=${encodeURIComponent(
   "Hi, I want to register to exhibit my work at the 4th Creative Exhibition on 23 and 24 January 2027.",
 )}`;
+
+const journeyStats: {
+  icon: LucideIcon;
+  value: string;
+  label: string;
+  tone: "orange" | "purple";
+}[] = [
+  { icon: CalendarDays, value: "3", label: "Exhibitions since 2023", tone: "orange" },
+  { icon: Users, value: "40+", label: "Exhibitors served", tone: "purple" },
+  { icon: Heart, value: "2,000+", label: "Lovely visitors", tone: "purple" },
+  {
+    icon: TrendingUp,
+    value: "₹5 Lakh+",
+    label: "Value generated (Leads & Sales)",
+    tone: "orange",
+  },
+];
+
+const visitExperiences: {
+  label: string;
+  image: string;
+  icon: LucideIcon;
+  tone: "orange" | "purple";
+}[] = [
+  { label: "Art", image: visitArt, icon: Palette, tone: "purple" },
+  { label: "Lifestyle", image: visitLifestyle, icon: Armchair, tone: "orange" },
+  { label: "Live Workshops", image: visitWorkshop, icon: Sparkles, tone: "purple" },
+  { label: "Food", image: visitFood, icon: Utensils, tone: "orange" },
+  { label: "Games", image: visitGames, icon: Gamepad2, tone: "purple" },
+  { label: "Music", image: visitMusic, icon: Music, tone: "orange" },
+  { label: "Supplies", image: visitSupplies, icon: ShoppingBag, tone: "purple" },
+];
 
 const categories: { label: string; icon: ReactNode }[] = [
   { label: "Art", icon: <Palette strokeWidth={1.6} /> },
@@ -320,6 +367,10 @@ const Exhibition = () => {
               View your passes ({savedPasses.length})
             </button>
           )}
+
+          <ExhibitionJourney />
+          <VisitExhibition />
+          <CreativeCommunity />
         </main>
       </div>
 
@@ -338,6 +389,208 @@ const Exhibition = () => {
     </>
   );
 };
+
+const SectionEyebrow = ({ children }: { children: string }) => (
+  <p className="flex items-center gap-3 text-[11px] font-extrabold tracking-[0.16em] text-[#1c1917]">
+    {children}
+    <span className="h-[3px] w-10 rounded-full bg-[#f15a22]" />
+  </p>
+);
+
+const toneClass = (tone: "orange" | "purple") =>
+  tone === "orange" ? "bg-[#fff1e8] text-[#f15a22]" : "bg-[#f3e8ff] text-[#7c3aed]";
+
+const ExhibitionJourney = () => (
+  <section className="mt-10 px-1">
+    <SectionEyebrow>OUR EXHIBITION JOURNEY</SectionEyebrow>
+    <h2 className="mt-3 text-[32px] font-black leading-[1.05] tracking-[-0.03em] text-[#161616]">
+      A Growing Celebration
+      <span className="block text-[#f15a22]">of Creativity</span>
+    </h2>
+    <p className="mt-3 max-w-[360px] text-[14px] leading-relaxed text-[#78716c]">
+      From our first edition in 2023 to a thriving creative platform today.
+    </p>
+
+    <div className="mt-5 grid grid-cols-2 gap-3">
+      {journeyStats.map((stat) => {
+        const Icon = stat.icon;
+        return (
+          <article
+            key={stat.label}
+            className="rounded-[22px] border border-[#f3ebe3] bg-white px-3.5 py-3.5 shadow-[0_8px_20px_rgba(80,50,20,0.04)]"
+          >
+            <span className={`grid h-9 w-9 place-items-center rounded-full ${toneClass(stat.tone)}`}>
+              <Icon size={18} strokeWidth={2.2} />
+            </span>
+            <p className="mt-2 text-[26px] font-black leading-none tracking-tight text-[#f15a22]">
+              {stat.value}
+            </p>
+            <p className="mt-1 text-[12px] font-semibold leading-snug text-[#57534e]">{stat.label}</p>
+          </article>
+        );
+      })}
+    </div>
+
+    <div className="mt-4 grid grid-cols-[1.15fr_0.85fr] gap-2">
+      <img
+        src={journeyGallery}
+        alt="A visitor looking at colourful framed art"
+        className="h-full min-h-[210px] w-full rounded-[22px] object-cover"
+      />
+      <div className="grid gap-2">
+        <img
+          src={journeyCrowd}
+          alt="Visitors gathered in the exhibition hall"
+          className="h-[104px] w-full rounded-[18px] object-cover"
+        />
+        <img
+          src={journeyPottery}
+          alt="Hand-painted ceramic cups on display"
+          className="h-[104px] w-full rounded-[18px] object-cover"
+        />
+      </div>
+    </div>
+  </section>
+);
+
+const VisitCard = ({
+  item,
+}: {
+  item: (typeof visitExperiences)[number];
+}) => {
+  const Icon = item.icon;
+  return (
+    <article className="relative pb-3">
+      <img
+        src={item.image}
+        alt=""
+        className="aspect-[4/5] w-full rounded-[18px] object-cover shadow-[0_8px_16px_rgba(80,50,20,0.08)]"
+      />
+      <div className="absolute inset-x-0 bottom-0 flex justify-center px-0.5">
+        <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-white px-1.5 py-1 text-[10px] font-extrabold leading-[1.05] text-[#1c1917] shadow-[0_6px_16px_rgba(40,20,10,0.12)] sm:px-2 sm:text-[11px]">
+          <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full ${toneClass(item.tone)}`}>
+            <Icon size={12} strokeWidth={2.4} />
+          </span>
+          <span className="text-left">{item.label}</span>
+        </span>
+      </div>
+    </article>
+  );
+};
+
+const VisitExhibition = () => (
+  <section className="relative mt-12 px-1">
+    <span
+      aria-hidden
+      className="pointer-events-none absolute -right-10 -top-8 h-28 w-28 rounded-full bg-[#7c4dff]/25 blur-2xl"
+    />
+    <SectionEyebrow>VISIT THE EXHIBITION</SectionEyebrow>
+    <h2 className="relative mt-3 text-[32px] font-black leading-[1.02] tracking-[-0.03em] text-[#161616]">
+      Visit, Admire &amp; Experience
+      <span className="relative mt-0.5 block text-[#f15a22]">
+        Creativity
+        <svg
+          aria-hidden
+          viewBox="0 0 28 28"
+          className="absolute -right-1 -top-3 h-7 w-7 text-[#7c3aed] sm:-right-2"
+        >
+          <path d="M8 22 L11 8" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+          <path d="M15 20 L17 6" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+          <path d="M22 18 L23 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+        </svg>
+      </span>
+    </h2>
+    <p className="mt-3 max-w-[360px] text-[14px] leading-relaxed text-[#78716c]">
+      A vibrant space to explore art, meet creators, learn, shop, eat, play and unwind.
+    </p>
+
+    <div className="mt-5 grid grid-cols-3 gap-2.5">
+      {visitExperiences.slice(0, 3).map((item) => (
+        <VisitCard key={item.label} item={item} />
+      ))}
+    </div>
+    <div className="mt-2 grid grid-cols-4 gap-2">
+      {visitExperiences.slice(3).map((item) => (
+        <VisitCard key={item.label} item={item} />
+      ))}
+    </div>
+  </section>
+);
+
+const CreativeCommunity = () => (
+  <section className="relative mt-12 overflow-hidden px-1 pb-2 text-center">
+    <p className="mx-auto inline-block -rotate-2 rounded-md bg-[#f5c518] px-3 py-1 text-[15px] font-black tracking-tight text-[#1c1917] shadow-sm">
+      Join the
+    </p>
+    <h2 className="mt-2 font-serif text-[52px] font-black leading-[0.88] tracking-[-0.04em] text-[#161616] sm:text-[60px]">
+      Creative
+    </h2>
+    <p className="relative text-[46px] font-black leading-[0.9] tracking-[-0.04em] text-[#f15a22] sm:text-[54px]">
+      Community
+      <svg
+        aria-hidden
+        viewBox="0 0 28 28"
+        className="absolute -right-1 top-1 inline h-6 w-6 text-[#7c3aed] sm:right-2"
+      >
+        <path d="M8 22 L11 8" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+        <path d="M15 20 L17 6" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+        <path d="M22 18 L23 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+      </svg>
+    </p>
+    <p className="mt-3 text-[12px] font-extrabold tracking-[0.14em] text-[#1c1917]">
+      ART • FASHION • CRAFT • COMMUNITY
+    </p>
+
+    <ul className="mt-6 grid grid-cols-3">
+      {[
+        { icon: Users, label: "Meet Creators", tone: "purple" as const },
+        { icon: ShoppingBag, label: "Discover Unique Work", tone: "orange" as const },
+        { icon: Sparkles, label: "Be a Part of the Movement", tone: "purple" as const },
+      ].map((item, index) => {
+        const Icon = item.icon;
+        return (
+          <li
+            key={item.label}
+            className={`px-1 ${index < 2 ? "border-r border-[#e7ddd2]" : ""}`}
+          >
+            <span className={`mx-auto grid h-11 w-11 place-items-center rounded-full ${toneClass(item.tone)}`}>
+              <Icon size={20} strokeWidth={2.1} />
+            </span>
+            <p className="mx-auto mt-2 max-w-[92px] text-[12px] font-extrabold leading-tight text-[#1c1917]">
+              {item.label}
+            </p>
+          </li>
+        );
+      })}
+    </ul>
+
+    <p className="mt-8 text-[20px] font-black tracking-tight text-[#161616] sm:text-[22px]">
+      Let’s Celebrate Creativity,{" "}
+      <span className="relative inline-block text-[#f15a22]">
+        Together.
+        <span className="absolute -bottom-1 left-0 h-[3px] w-full rounded-full bg-[#f15a22]" />
+      </span>
+    </p>
+
+    <div className="relative -mx-5 mt-8">
+      <svg viewBox="0 0 480 150" className="block h-[132px] w-full" preserveAspectRatio="none" aria-hidden>
+        <path
+          d="M0 62 C 70 18, 130 98, 210 58 C 280 24, 340 88, 480 36 L 480 150 L 0 150 Z"
+          fill="#ff7a1a"
+        />
+        <path
+          d="M0 92 C 80 48, 150 128, 240 86 C 320 50, 390 112, 480 70 L 480 150 L 0 150 Z"
+          fill="#6d28d9"
+        />
+      </svg>
+      <p className="absolute inset-x-0 bottom-5 text-[16px] font-extrabold tracking-tight text-white sm:text-[18px]">
+        House of Creatives
+        <span className="mx-2 font-light text-white/80">|</span>
+        <span className="font-bold">Since 2021</span>
+      </p>
+    </div>
+  </section>
+);
 
 const PaintSplash = ({ className }: { className: string }) => (
   <span

@@ -20,6 +20,7 @@ import {
   Package,
   Users,
   Menu,
+  RefreshCw,
 } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import Swal from "sweetalert2";
@@ -1186,7 +1187,18 @@ export default function PosScreen() {
               </span>
             </div>
 
-            <div className="relative shrink-0">
+            <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => void fetchInvoices()}
+              disabled={loading}
+              aria-label="Refresh invoices"
+              title="Refresh"
+              className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200/90 bg-white text-slate-600 shadow-xs transition hover:bg-slate-50 disabled:opacity-60"
+            >
+              <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
+            </button>
+            <div className="relative">
               <select
                 value={datePreset}
                 onChange={(e) => {
@@ -1210,6 +1222,7 @@ export default function PosScreen() {
                 size={12}
                 className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-slate-400"
               />
+            </div>
             </div>
           </div>
 
