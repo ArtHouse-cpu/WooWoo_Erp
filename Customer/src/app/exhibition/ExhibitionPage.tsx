@@ -346,7 +346,7 @@ const Exhibition = () => {
             <span className="min-w-0 flex-1 text-left leading-tight">
               <span className="block whitespace-nowrap text-[13px] font-extrabold sm:text-[15px]">Register Now</span>
               <span className="mt-0.5 block text-[10px] font-medium leading-tight text-white/85">
-                To Exhibit Your Work
+                Only 10 Stalls 
               </span>
             </span>
             <ChevronRight className="h-4 w-4 shrink-0 transition group-hover:translate-x-0.5" />
@@ -361,7 +361,7 @@ const Exhibition = () => {
             <span className="min-w-0 flex-1 leading-tight">
               <span className="block whitespace-nowrap text-[13px] font-extrabold sm:text-[15px]">Entry Pass</span>
               <span className="mt-0.5 block text-[10px] font-semibold text-white/90">
-                FREE for All
+               FREE for first 100
               </span>
             </span>
             <ChevronRight className="h-4 w-4 shrink-0 transition group-hover:translate-x-0.5" />

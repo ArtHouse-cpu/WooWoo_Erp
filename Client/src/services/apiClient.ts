@@ -1096,6 +1096,7 @@ export type ExhibitorRecord = {
   _id: string;
   name: string;
   phone: string;
+  alternativePhone: string;
   dateOfBirth: string;
   gender: string;
   city: string;

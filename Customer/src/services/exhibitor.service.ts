@@ -15,11 +15,7 @@ const publicApi = axios.create({
 export type ExhibitorApplication = {
   name: string;
   phone: string;
-  dateOfBirth: string;
-  gender: 'Male' | 'Female' | 'Other';
-  city: string;
-  prositeUrl: string;
-  category: string;
+  alternativePhone?: string;
 };
 
 export type ExhibitorOrder = {
@@ -41,6 +37,20 @@ export const verifyExhibitorPayment = async (payload: {
   razorpayPaymentId: string;
   razorpaySignature: string;
 }) => {
-  const {data} = await publicApi.post<{success: boolean; message: string}>('/verify', payload);
+  const {data} = await publicApi.post<{
+    success: boolean;
+    message: string;
+    completionToken?: string;
+    detailsPending?: boolean;
+  }>('/verify', payload);
+  return data;
+};
+
+export const completeExhibitorApplication = async (payload: {
+  completionToken: string;
+  prositeUrl: string;
+  category: string;
+}) => {
+  const {data} = await publicApi.post<{success: boolean; message: string}>('/complete', payload);
   return data;
 };

@@ -1,12 +1,10 @@
-import {useState, type ReactNode} from 'react';
+import {useEffect, useState, type ReactNode} from 'react';
 import {
   ArrowRight,
-  CalendarDays,
   Check,
   Gamepad2,
   Gem,
   Link2,
-  MapPin,
   Palette,
   Scissors,
   Shirt,
@@ -15,13 +13,20 @@ import {
   Utensils,
   X,
 } from 'lucide-react';
-import {createExhibitorOrder, verifyExhibitorPayment} from '../../services/exhibitor.service';
+import {
+  completeExhibitorApplication,
+  createExhibitorOrder,
+  verifyExhibitorPayment,
+} from '../../services/exhibitor.service';
 import {getErrorMessage} from '../../services/axios';
 import {loadRazorpayScript, openRazorpayCheckout} from '../../utils/razorpayCheckout';
 
 const HELP_WHATSAPP_URL = `https://wa.me/918073988123?text=${encodeURIComponent(
   'Hi, I need help with my stall application for the 4th Creative Exhibition.',
 )}`;
+const COMPLETION_TOKEN_KEY = 'exhibitorCompletionToken';
+const PROSITE_PATTERN = /^(?:https?:\/\/)?(?:www\.)?1atives\.com\/(?:pro|biz)\/[a-z0-9][a-z0-9_-]*\/?$/i;
+const PROSITE_FORMAT_MESSAGE = 'Enter a URL like 1atives.com/pro/your-name or 1atives.com/biz/your-name.';
 
 const CATEGORIES = [
   {label: 'Art', icon: Palette},
@@ -31,8 +36,6 @@ const CATEGORIES = [
   {label: 'Food', icon: Utensils},
   {label: 'Games', icon: Gamepad2},
 ] as const;
-
-type Gender = 'Male' | 'Female' | 'Other';
 
 export default function ExhibitApplyModal({
   open,
@@ -44,34 +47,46 @@ export default function ExhibitApplyModal({
   const [step, setStep] = useState<1 | 2 | 'done'>(1);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [dateOfBirth, setDateOfBirth] = useState('');
-  const [gender, setGender] = useState<Gender | ''>('');
-  const [city, setCity] = useState('');
+  const [alternativePhone, setAlternativePhone] = useState('');
   const [prositeUrl, setPrositeUrl] = useState('');
   const [category, setCategory] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [completionToken, setCompletionToken] = useState('');
   const [pendingPayment, setPendingPayment] = useState<{
     razorpayOrderId: string;
     razorpayPaymentId: string;
     razorpaySignature: string;
   } | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const savedToken = sessionStorage.getItem(COMPLETION_TOKEN_KEY) || '';
+    if (!savedToken) return;
+    setCompletionToken(savedToken);
+    setStep(2);
+    setError('');
+  }, [open]);
+
   if (!open) return null;
 
   const resetAndClose = () => {
-    setStep(1);
+    const paidDetailsPending = Boolean(completionToken) && step !== 'done';
+    setStep(paidDetailsPending ? 2 : 1);
     setName('');
     setPhone('');
-    setDateOfBirth('');
-    setGender('');
-    setCity('');
+    setAlternativePhone('');
     setPrositeUrl('');
     setCategory('');
     setError('');
     setSaving(false);
     setCheckoutOpen(false);
     setPendingPayment(null);
+    if (!paidDetailsPending) {
+      setCompletionToken('');
+      sessionStorage.removeItem(COMPLETION_TOKEN_KEY);
+    }
     onClose();
   };
 
@@ -81,26 +96,28 @@ export default function ExhibitApplyModal({
     razorpaySignature: string;
   }) => {
     setPendingPayment(payment);
-    await verifyExhibitorPayment(payment);
-    setPendingPayment(null);
-    setStep('done');
-  };
-
-  const goNext = () => {
-    const digits = phone.replace(/\D/g, '');
-    if (!name.trim() || !/^[6-9]\d{9}$/.test(digits) || !dateOfBirth || !gender || !city.trim()) {
-      setError('Fill in your name, 10-digit WhatsApp number, date of birth, gender, and city.');
-      return;
+    const verified = await verifyExhibitorPayment(payment);
+    if (!verified.completionToken) {
+      throw new Error('Payment received, but step 2 could not be opened. Contact us with your payment id.');
     }
-    setError('');
+    sessionStorage.setItem(COMPLETION_TOKEN_KEY, verified.completionToken);
+    setCompletionToken(verified.completionToken);
+    setPendingPayment(null);
     setStep(2);
   };
 
-  const submit = async () => {
-    if (!prositeUrl.trim() || !category) {
-      setError('Add your Atives Prosite URL and select a category.');
+  const payAndContinue = async () => {
+    const digits = phone.replace(/\D/g, '');
+    const alternativeDigits = alternativePhone.replace(/\D/g, '');
+    if (!name.trim() || !/^[6-9]\d{9}$/.test(digits)) {
+      setError('Fill in your name and 10-digit WhatsApp number.');
       return;
     }
+    if (alternativeDigits && !/^[6-9]\d{9}$/.test(alternativeDigits)) {
+      setError('Enter a valid 10-digit alternative phone number.');
+      return;
+    }
+
     setSaving(true);
     setError('');
     let paid = pendingPayment;
@@ -117,12 +134,8 @@ export default function ExhibitApplyModal({
 
       const order = await createExhibitorOrder({
         name: name.trim(),
-        phone: phone.replace(/\D/g, ''),
-        dateOfBirth,
-        gender: gender as Gender,
-        city: city.trim(),
-        prositeUrl: prositeUrl.trim(),
-        category,
+        phone: digits,
+        alternativePhone: alternativeDigits,
       });
 
       setCheckoutOpen(true);
@@ -136,7 +149,7 @@ export default function ExhibitApplyModal({
           description: 'Exhibition stall application fee',
           prefill: {
             name: name.trim(),
-            contact: phone.replace(/\D/g, ''),
+            contact: digits,
           },
           themeColor: '#6d28d9',
           onSuccess: response => {
@@ -153,7 +166,7 @@ export default function ExhibitApplyModal({
       });
     } catch (err) {
       if (err instanceof Error && err.message === 'DISMISSED') {
-        setError('Payment was cancelled. The application is submitted only after ₹499 is paid.');
+        setError('Payment was cancelled. Step 2 opens only after ₹499 is paid.');
       } else if (paid) {
         setError(getErrorMessage(err, 'Payment received, but confirmation failed. Tap Confirm payment.'));
       } else {
@@ -161,6 +174,38 @@ export default function ExhibitApplyModal({
       }
     } finally {
       setCheckoutOpen(false);
+      setSaving(false);
+    }
+  };
+
+  const submitDetails = async () => {
+    if (!prositeUrl.trim() || !category) {
+      setError('Add your Atives Prosite URL and select a category.');
+      return;
+    }
+    if (!PROSITE_PATTERN.test(prositeUrl.trim())) {
+      setError(PROSITE_FORMAT_MESSAGE);
+      return;
+    }
+    if (!completionToken) {
+      setError('Pay ₹499 first, then add your Prosite URL and category.');
+      setStep(1);
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      await completeExhibitorApplication({
+        completionToken,
+        prositeUrl: prositeUrl.trim(),
+        category,
+      });
+      sessionStorage.removeItem(COMPLETION_TOKEN_KEY);
+      setCompletionToken('');
+      setStep('done');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Could not save the exhibition details. Please try again.'));
+    } finally {
       setSaving(false);
     }
   };
@@ -251,7 +296,7 @@ export default function ExhibitApplyModal({
                 <p className="text-[13px] font-medium text-slate-500">
                   {step === 1
                     ? 'Let’s start your stall application.'
-                    : 'Add your portfolio and select your category.'}
+                    : 'Payment received. Add your portfolio and select your category.'}
                 </p>
               </div>
             </div>
@@ -267,68 +312,58 @@ export default function ExhibitApplyModal({
                     className="w-full bg-transparent text-[14px] outline-none"
                   />
                 </Field>
-                <Field label="WhatsApp Number">
-                  <input
-                    value={phone}
-                    onChange={e => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                    inputMode="numeric"
-                    placeholder="10-digit WhatsApp number"
-                    className="w-full bg-transparent text-[14px] outline-none"
-                  />
-                </Field>
-                <div className="grid grid-cols-2 gap-2">
-                  <Field label="Date of Birth">
-                    <CalendarDays size={16} className="text-violet-400" />
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Field label="WhatsApp Number">
                     <input
-                      type="date"
-                      value={dateOfBirth}
-                      onChange={e => setDateOfBirth(e.target.value)}
-                      className="w-full bg-transparent text-[13px] outline-none"
+                      value={phone}
+                      onChange={e => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                      inputMode="numeric"
+                      placeholder="10-digit number"
+                      className="w-full bg-transparent text-[14px] outline-none"
                     />
                   </Field>
-                  <div>
-                    <p className="mb-1 text-[13px] font-extrabold text-[#2e1065]">
-                      Gender <span className="text-fuchsia-600">*</span>
-                    </p>
-                    <div className="flex h-[46px] overflow-hidden rounded-2xl border border-violet-200 bg-white">
-                      {(['Male', 'Female', 'Other'] as Gender[]).map(option => (
-                        <button
-                          key={option}
-                          type="button"
-                          onClick={() => setGender(option)}
-                          className={`flex-1 text-[11px] font-bold ${
-                            gender === option ? 'bg-violet-100 text-[#5b21b6]' : 'text-slate-500'
-                          }`}
-                        >
-                          {option}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                  <Field label="Alternative Phone Number" required={false}>
+                    <input
+                      value={alternativePhone}
+                      onChange={e => setAlternativePhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                      inputMode="numeric"
+                      placeholder="10-digit number"
+                      className="w-full bg-transparent text-[14px] outline-none"
+                    />
+                  </Field>
                 </div>
-                <Field label="City">
-                  <MapPin size={16} className="text-violet-400" />
-                  <input
-                    value={city}
-                    onChange={e => setCity(e.target.value)}
-                    placeholder="Enter your city"
-                    className="w-full bg-transparent text-[14px] outline-none"
-                  />
-                </Field>
               </div>
             ) : (
               <div className="mt-4 space-y-3">
-                <Field label="Atives Prosite URL">
-                  <Link2 size={16} className="text-violet-400" />
-                  <input
-                    value={prositeUrl}
-                    onChange={e => setPrositeUrl(e.target.value)}
-                    placeholder="https://1atives.com/pro/your-name"
-                    className="w-full bg-transparent text-[13px] outline-none"
-                  />
-                </Field>
+                <div>
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <span className="text-[13px] font-extrabold text-[#2e1065]">
+                      Atives Prosite URL <span className="text-fuchsia-600">*</span>
+                    </span>
+                    <a
+                      href="https://1atives.com/join"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="shrink-0 rounded-full bg-violet-100 px-2.5 py-1 text-[11px] font-extrabold text-[#6d28d9]"
+                    >
+                      Don’t have yet? Build Now
+                    </a>
+                  </div>
+                  <label className="flex h-[46px] items-center gap-2 rounded-2xl border border-violet-200 bg-white px-3">
+                    <Link2 size={16} className="text-violet-400" />
+                    <input
+                      value={prositeUrl}
+                      onChange={e => setPrositeUrl(e.target.value)}
+                      placeholder="https://1atives.com/pro/"
+                      className="w-full bg-transparent text-[13px] outline-none"
+                    />
+                  </label>
+                  <p className="mt-1 text-[11px] font-semibold text-slate-500">
+                    Use 1atives.com/pro/... or 1atives.com/biz/...
+                  </p>
+                </div>
                 <p className="rounded-2xl bg-violet-100/80 px-3 py-2 text-[12px] font-semibold text-[#4c1d95]">
-                  Pay ₹499 to submit. The fee is adjusted in the stall booking if selected, or refunded if not selected.
+                  Your Verified Prosite (unified portfolio) will be reviewed by the team to make a selection decision for stall booking and allotment.
                 </p>
                 <div>
                   <p className="mb-2 text-[13px] font-extrabold text-[#2e1065]">
@@ -364,16 +399,18 @@ export default function ExhibitApplyModal({
             <button
               type="button"
               disabled={saving}
-              onClick={() => (step === 1 ? goNext() : void submit())}
+              onClick={() => (step === 1 ? void payAndContinue() : void submitDetails())}
               className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#6d28d9] to-[#4c1d95] py-3.5 text-[16px] font-extrabold text-white disabled:opacity-60"
             >
               {step === 1
-                ? 'Apply Now'
-                : saving
+                ? saving
                   ? 'Opening payment…'
                   : pendingPayment
                     ? 'Confirm payment'
-                    : 'Pay ₹499'}
+                    : 'Pay ₹499'
+                : saving
+                  ? 'Submitting…'
+                  : 'Submit Now'}
               <ArrowRight size={18} />
             </button>
           </>
@@ -383,11 +420,19 @@ export default function ExhibitApplyModal({
   );
 }
 
-function Field({label, children}: {label: string; children: ReactNode}) {
+function Field({
+  label,
+  children,
+  required = true,
+}: {
+  label: string;
+  children: ReactNode;
+  required?: boolean;
+}) {
   return (
     <label className="block">
       <span className="mb-1 block text-[13px] font-extrabold text-[#2e1065]">
-        {label} <span className="text-fuchsia-600">*</span>
+        {label} {required ? <span className="text-fuchsia-600">*</span> : null}
       </span>
       <span className="flex h-[46px] items-center gap-2 rounded-2xl border border-violet-200 bg-white px-3">
         {children}

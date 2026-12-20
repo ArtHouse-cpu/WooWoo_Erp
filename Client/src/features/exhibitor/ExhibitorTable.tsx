@@ -66,6 +66,7 @@ export default function ExhibitorTable() {
       return [
         row.name,
         row.phone,
+        row.alternativePhone,
         row.city,
         row.category,
         row.prositeUrl,
@@ -130,7 +131,7 @@ export default function ExhibitorTable() {
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search name, WhatsApp, payment id, Prosite"
+          placeholder="Search name, WhatsApp, alternative phone, Prosite"
           className="h-10 min-w-[220px] flex-1 rounded-lg border border-slate-200 px-3 text-sm"
         />
         <select
@@ -162,7 +163,7 @@ export default function ExhibitorTable() {
           <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
             <tr>
               <th className="px-3 py-3">Name</th>
-              <th className="px-3 py-3">City</th>
+              <th className="px-3 py-3">Alternative phone</th>
               <th className="px-3 py-3">Category</th>
               <th className="px-3 py-3">Prosite</th>
               <th className="px-3 py-3">Payment</th>
@@ -190,20 +191,24 @@ export default function ExhibitorTable() {
                   <td className="px-3 py-3">
                     <div className="font-semibold text-slate-900">{row.name}</div>
                     <div className="text-xs text-slate-500">
-                      {row.phone || "No WhatsApp"} · {row.gender} · {row.dateOfBirth}
+                      {row.phone || "No WhatsApp"}
                     </div>
                   </td>
-                  <td className="px-3 py-3">{row.city}</td>
-                  <td className="px-3 py-3">{row.category}</td>
+                  <td className="px-3 py-3">{row.alternativePhone || "—"}</td>
+                  <td className="px-3 py-3">{row.category || "—"}</td>
                   <td className="px-3 py-3">
-                    <a
-                      href={row.prositeUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-violet-700 underline-offset-2 hover:underline"
-                    >
-                      {row.prositeUrl.replace(/^https?:\/\//, "")}
-                    </a>
+                    {row.prositeUrl ? (
+                      <a
+                        href={row.prositeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-violet-700 underline-offset-2 hover:underline"
+                      >
+                        {row.prositeUrl.replace(/^https?:\/\//, "")}
+                      </a>
+                    ) : (
+                      "—"
+                    )}
                   </td>
                   <td className="px-3 py-3">
                     <div className="font-semibold text-slate-900">

@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import Exhibitor, {
   EXHIBITOR_CATEGORIES,
   EXHIBITOR_STATUSES,
@@ -22,21 +23,17 @@ const normalizePhone = value => {
   return '';
 };
 
-const GENDERS = ['Male', 'Female', 'Other'];
-
 const clean = value => String(value || '').trim();
+
+const PROSITE_PATTERN = /^(?:https?:\/\/)?(?:www\.)?1atives\.com\/(pro|biz)\/([a-z0-9][a-z0-9_-]*)\/?$/i;
+const PROSITE_FORMAT_MESSAGE = 'Enter a URL like 1atives.com/pro/your-name or 1atives.com/biz/your-name.';
 
 const normalizeProsite = value => {
   const raw = clean(value);
   if (!raw) return '';
-  const withProtocol = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
-  try {
-    const url = new URL(withProtocol);
-    if (!url.hostname) return '';
-    return url.toString().replace(/\/$/, '');
-  } catch {
-    return '';
-  }
+  const match = raw.match(PROSITE_PATTERN);
+  if (!match) return '';
+  return `https://1atives.com/${match[1].toLowerCase()}/${match[2].toLowerCase()}`;
 };
 
 const parseExhibitor = (body, {partial = false} = {}) => {
@@ -60,17 +57,21 @@ const parseExhibitor = (body, {partial = false} = {}) => {
     if (requiredIndex >= 0) errors.splice(requiredIndex, 1);
     errors.push('Enter a valid 10-digit WhatsApp number.');
   }
-  take('dateOfBirth', 'Date of birth');
-  take('city', 'City');
+  if (body.alternativePhone !== undefined) {
+    const alternativePhone = clean(body.alternativePhone);
+    if (!alternativePhone) {
+      data.alternativePhone = '';
+    } else {
+      const normalized = normalizePhone(alternativePhone);
+      if (!normalized) errors.push('Enter a valid 10-digit alternative phone number.');
+      else data.alternativePhone = normalized;
+    }
+  }
   take('prositeUrl', 'Atives Prosite URL', normalizeProsite);
   if (body.prositeUrl !== undefined && !data.prositeUrl && clean(body.prositeUrl)) {
-    errors.push('Enter a valid Atives Prosite URL.');
-  }
-
-  if (body.gender !== undefined || !partial) {
-    const gender = clean(body.gender);
-    if (!GENDERS.includes(gender)) errors.push('Select a gender.');
-    else data.gender = gender;
+    const requiredIndex = errors.lastIndexOf('Atives Prosite URL is required.');
+    if (requiredIndex >= 0) errors.splice(requiredIndex, 1);
+    errors.push(PROSITE_FORMAT_MESSAGE);
   }
 
   if (body.category !== undefined || !partial) {
@@ -112,9 +113,10 @@ const toRow = doc => ({
   _id: doc._id,
   name: doc.name,
   phone: doc.phone || '',
-  dateOfBirth: doc.dateOfBirth,
-  gender: doc.gender,
-  city: doc.city,
+  alternativePhone: doc.alternativePhone || '',
+  dateOfBirth: doc.dateOfBirth || '',
+  gender: doc.gender || '',
+  city: doc.city || '',
   prositeUrl: doc.prositeUrl,
   category: doc.category,
   exhibitionNumber: doc.exhibitionNumber,
@@ -178,20 +180,22 @@ export const createPublicExhibitor = async (_req, res) => {
 
 export const createExhibitorOrder = async (req, res) => {
   try {
-    const {errors, data} = parseExhibitor(req.body || {});
+    const {errors, data} = parseExhibitor({
+      name: req.body?.name,
+      phone: req.body?.phone,
+      alternativePhone: req.body?.alternativePhone,
+    }, {partial: true});
+    if (!data.name && !errors.includes('Exhibitor name is required.')) {
+      errors.push('Exhibitor name is required.');
+    }
+    if (!data.phone && !errors.some(message => message.includes('WhatsApp'))) {
+      errors.push(clean(req.body?.phone) ? 'Enter a valid 10-digit WhatsApp number.' : 'WhatsApp number is required.');
+    }
     if (errors.length) {
       return res.status(400).json({success: false, message: errors.join(' ')});
     }
 
     const exhibitionNumber = 4;
-    const existing = await findRegisteredProsite(exhibitionNumber, data.prositeUrl);
-    if (existing) {
-      return res.status(409).json({
-        success: false,
-        message: 'This Atives Prosite URL is already registered for the exhibition.',
-      });
-    }
-
     const order = await createRazorpayOrder({
       amount: APPLICATION_FEE,
       currency: 'INR',
@@ -199,12 +203,13 @@ export const createExhibitorOrder = async (req, res) => {
       notes: {
         purpose: 'exhibitor_application',
         phone: data.phone,
-        prositeUrl: data.prositeUrl.slice(0, 256),
       },
     });
 
     await ExhibitorCheckout.create({
-      ...data,
+      name: data.name,
+      phone: data.phone,
+      alternativePhone: data.alternativePhone || '',
       exhibitionNumber,
       amount: APPLICATION_FEE,
       razorpayOrderId: order.id,
@@ -256,7 +261,9 @@ export const verifyExhibitorPayment = async (req, res) => {
       if (existing) {
         return res.status(200).json({
           success: true,
-          message: 'Application submitted.',
+          message: existing.prositeUrl ? 'Application submitted.' : 'Payment received.',
+          completionToken: checkout.completionToken,
+          detailsPending: !existing.prositeUrl,
           data: toRow(existing),
         });
       }
@@ -285,26 +292,18 @@ export const verifyExhibitorPayment = async (req, res) => {
       razorpayPaymentId,
     });
 
-    const duplicate = await findRegisteredProsite(locked.exhibitionNumber, locked.prositeUrl);
-    if (duplicate) {
-      locked.status = 'conflict';
-      await locked.save();
-      return res.status(409).json({
-        success: false,
-        message: 'This Atives Prosite URL is already registered. Contact us if ₹499 was deducted.',
-      });
-    }
-
+    const completionToken = crypto.randomBytes(24).toString('hex');
     let exhibitor;
     try {
       exhibitor = await Exhibitor.create({
         name: locked.name,
         phone: locked.phone,
-        dateOfBirth: locked.dateOfBirth,
-        gender: locked.gender,
-        city: locked.city,
-        prositeUrl: locked.prositeUrl,
-        category: locked.category,
+        alternativePhone: locked.alternativePhone || '',
+        dateOfBirth: locked.dateOfBirth || '',
+        gender: locked.gender || '',
+        city: locked.city || '',
+        prositeUrl: '',
+        category: '',
         exhibitionNumber: locked.exhibitionNumber,
         applicationFee: APPLICATION_FEE,
         amountPaid: APPLICATION_FEE,
@@ -332,12 +331,15 @@ export const verifyExhibitorPayment = async (req, res) => {
     locked.status = 'paid';
     locked.exhibitorId = exhibitor._id;
     locked.razorpayPaymentId = razorpayPaymentId;
+    locked.completionToken = completionToken;
     await locked.save();
 
     const whatsapp = await notifyApplicationReceived(exhibitor);
     return res.status(201).json({
       success: true,
-      message: 'Application submitted.',
+      message: 'Payment received.',
+      completionToken,
+      detailsPending: true,
       data: toRow(exhibitor),
       whatsappDelivered: Boolean(whatsapp?.delivered),
     });
@@ -346,6 +348,84 @@ export const verifyExhibitorPayment = async (req, res) => {
     return res.status(error?.status || 500).json({
       success: false,
       message: error?.status ? error.message : 'Could not confirm the application payment.',
+    });
+  }
+};
+
+export const completeExhibitorApplication = async (req, res) => {
+  try {
+    const completionToken = clean(req.body?.completionToken);
+    if (!completionToken) {
+      return res.status(400).json({success: false, message: 'Payment confirmation is missing. Pay ₹499 again to continue.'});
+    }
+
+    const {errors, data} = parseExhibitor({
+      prositeUrl: req.body?.prositeUrl,
+      category: req.body?.category,
+    }, {partial: true});
+    if (!data.prositeUrl && !errors.some(message => message.includes('Prosite') || message.includes('1atives.com/pro/'))) {
+      errors.push(clean(req.body?.prositeUrl) ? PROSITE_FORMAT_MESSAGE : 'Atives Prosite URL is required.');
+    }
+    if (!data.category && !errors.includes('Select a category.')) {
+      errors.push('Select a category.');
+    }
+    if (errors.length) {
+      return res.status(400).json({success: false, message: errors.join(' ')});
+    }
+
+    const checkout = await ExhibitorCheckout.findOne({completionToken, status: 'paid'});
+    if (!checkout?.exhibitorId) {
+      return res.status(404).json({success: false, message: 'Paid application was not found. Contact us with your payment id.'});
+    }
+
+    const exhibitor = await Exhibitor.findById(checkout.exhibitorId);
+    if (!exhibitor) {
+      return res.status(404).json({success: false, message: 'Paid application was not found. Contact us with your payment id.'});
+    }
+    if (exhibitor.prositeUrl && exhibitor.category) {
+      return res.status(200).json({
+        success: true,
+        message: 'Application submitted.',
+        data: toRow(exhibitor),
+      });
+    }
+
+    const duplicate = await findRegisteredProsite(exhibitor.exhibitionNumber, data.prositeUrl);
+    if (duplicate && String(duplicate._id) !== String(exhibitor._id)) {
+      return res.status(409).json({
+        success: false,
+        message: 'This Atives Prosite URL is already registered for the exhibition.',
+      });
+    }
+
+    exhibitor.prositeUrl = data.prositeUrl;
+    exhibitor.category = data.category;
+    try {
+      await exhibitor.save();
+    } catch (saveError) {
+      if (saveError?.code === 11000) {
+        return res.status(409).json({
+          success: false,
+          message: 'This Atives Prosite URL is already registered for the exhibition.',
+        });
+      }
+      throw saveError;
+    }
+
+    checkout.prositeUrl = data.prositeUrl;
+    checkout.category = data.category;
+    await checkout.save();
+
+    return res.status(200).json({
+      success: true,
+      message: 'Application submitted.',
+      data: toRow(exhibitor),
+    });
+  } catch (error) {
+    console.error('completeExhibitorApplication error:', error?.message || error);
+    return res.status(error?.status || 500).json({
+      success: false,
+      message: error?.status ? error.message : 'Could not save the exhibition details.',
     });
   }
 };
@@ -360,6 +440,8 @@ export const getExhibitors = async (req, res) => {
       const regex = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
       filter.$or = [
         {name: regex},
+        {phone: regex},
+        {alternativePhone: regex},
         {city: regex},
         {category: regex},
         {prositeUrl: regex},

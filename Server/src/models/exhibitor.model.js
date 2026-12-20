@@ -15,11 +15,12 @@ const exhibitorSchema = new mongoose.Schema(
   {
     name: {type: String, required: true, trim: true},
     phone: {type: String, required: true, trim: true},
-    dateOfBirth: {type: String, required: true, trim: true},
-    gender: {type: String, required: true, enum: ['Male', 'Female', 'Other']},
-    city: {type: String, required: true, trim: true},
-    prositeUrl: {type: String, required: true, trim: true},
-    category: {type: String, required: true, enum: EXHIBITOR_CATEGORIES},
+    alternativePhone: {type: String, trim: true, default: ''},
+    dateOfBirth: {type: String, trim: true, default: ''},
+    gender: {type: String, enum: ['Male', 'Female', 'Other', ''], default: ''},
+    city: {type: String, trim: true, default: ''},
+    prositeUrl: {type: String, trim: true, default: ''},
+    category: {type: String, enum: [...EXHIBITOR_CATEGORIES, ''], default: ''},
     exhibitionNumber: {type: Number, default: 4, min: 1},
     applicationFee: {type: Number, default: 499, min: 0},
     paymentStatus: {
@@ -42,7 +43,10 @@ const exhibitorSchema = new mongoose.Schema(
   {timestamps: true},
 );
 
-exhibitorSchema.index({exhibitionNumber: 1, prositeUrl: 1}, {unique: true});
+exhibitorSchema.index(
+  {exhibitionNumber: 1, prositeUrl: 1},
+  {unique: true, partialFilterExpression: {prositeUrl: {$type: 'string', $gt: ''}}},
+);
 exhibitorSchema.index(
   {razorpayPaymentId: 1},
   {unique: true, partialFilterExpression: {razorpayPaymentId: {$type: 'string', $gt: ''}}},

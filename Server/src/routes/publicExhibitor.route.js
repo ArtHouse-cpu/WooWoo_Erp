@@ -1,6 +1,7 @@
 import express from 'express';
 import rateLimit from 'express-rate-limit';
 import {
+  completeExhibitorApplication,
   createExhibitorOrder,
   createPublicExhibitor,
   verifyExhibitorPayment,
@@ -18,6 +19,7 @@ const router = express.Router();
 
 router.post('/order', applyLimiter, createExhibitorOrder);
 router.post('/verify', applyLimiter, verifyExhibitorPayment);
+router.post('/complete', applyLimiter, completeExhibitorApplication);
 router.post('/', applyLimiter, createPublicExhibitor);
 
 export default router;
