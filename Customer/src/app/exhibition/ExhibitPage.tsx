@@ -5,10 +5,14 @@ import {
   ArrowRight,
   CalendarDays,
   Check,
+  ChevronRight,
+  CircleCheck,
   Clock3,
   ChevronDown,
+  FilePenLine,
   Gamepad2,
   Gift,
+  Laptop,
   MapPin,
   MessageCircle,
   Palette,
@@ -66,18 +70,26 @@ const inclusions = [
 ];
 
 const steps = [
-  { title: "1. Apply", text: "Fill in your details and pay ₹499" },
+  {
+    title: "1. Apply",
+    text: "Fill in your details and pay ₹499",
+    icon: FilePenLine,
+  },
   {
     title: "2. Details Submission",
-    text: "Submit exhibition details with your Atives Prosite URL",
+    text: "Submit exhibition details with your",
+    highlight: "Atives Prosite URL",
+    icon: Laptop,
   },
   {
     title: "3. Selection",
     text: "Our team reviews your portfolio and confirms your selection",
+    icon: CircleCheck,
   },
   {
     title: "4. Stall Confirmation",
     text: "Complete stall booking after selection",
+    icon: Store,
   },
 ];
 
@@ -430,27 +442,44 @@ export default function ExhibitPage() {
           </div>
         </section>
 
-        <section className="mt-4 rounded-[22px] bg-white p-4 shadow-sm">
-          <h2 className="text-[18px] font-black text-[#3b0764]">
+        <section className="mt-4 rounded-[22px] bg-white px-3 py-4 shadow-sm">
+          <h2 className="px-1 text-[18px] font-black text-[#3b0764]">
             Stall Registration Process
           </h2>
-          <p className="text-[12px] font-semibold text-slate-500">
+          <p className="px-1 text-[12px] font-semibold text-slate-500">
             Get selected and confirm your stall in 4 simple steps.
           </p>
-          <ol className="mt-3 space-y-3">
-            {steps.map((step) => (
-              <li
-                key={step.title}
-                className="rounded-2xl bg-violet-50 px-3 py-2.5"
-              >
-                <p className="text-[13px] font-extrabold text-[#4c1d95]">
-                  {step.title}
-                </p>
-                <p className="text-[12px] font-medium text-slate-600">
-                  {step.text}
-                </p>
-              </li>
-            ))}
+          <ol className="mt-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)] items-start">
+            {steps.map((step, index) => {
+              const Icon = step.icon;
+              return (
+                <li key={step.title} className="contents">
+                  <div className="min-w-0 px-0.5 text-center">
+                    <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-[#f3e8ff] text-[#6d28d9]">
+                      <Icon size={22} strokeWidth={1.8} />
+                    </span>
+                    <p className="mt-2 text-[11px] font-extrabold leading-tight text-[#3b0764]">
+                      {step.title}
+                    </p>
+                    <p className="mt-1 text-[9px] font-medium leading-snug text-slate-500">
+                      {step.text}
+                      {step.highlight ? (
+                        <span className="mt-0.5 block whitespace-nowrap font-extrabold text-[#6d28d9]">
+                          {step.highlight}
+                        </span>
+                      ) : null}
+                    </p>
+                  </div>
+                  {index < steps.length - 1 ? (
+                    <ChevronRight
+                      size={12}
+                      className="mt-[18px] shrink-0 text-[#6d28d9]"
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                </li>
+              );
+            })}
           </ol>
         </section>
 
