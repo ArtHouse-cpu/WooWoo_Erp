@@ -25,6 +25,7 @@ const HELP_WHATSAPP_URL = `https://wa.me/918073988123?text=${encodeURIComponent(
   'Hi, I need help with my stall application for the 4th Creative Exhibition.',
 )}`;
 const COMPLETION_TOKEN_KEY = 'exhibitorCompletionToken';
+const PENDING_PAYMENT_KEY = 'exhibitorPendingPayment';
 const PROSITE_PATTERN = /^(?:https?:\/\/)?(?:www\.)?1atives\.com\/(?:pro|biz)\/[a-z0-9][a-z0-9_-]*\/?$/i;
 const PROSITE_FORMAT_MESSAGE = 'Enter a URL like 1atives.com/pro/your-name or 1atives.com/biz/your-name.';
 
@@ -63,10 +64,27 @@ export default function ExhibitApplyModal({
   useEffect(() => {
     if (!open) return;
     const savedToken = sessionStorage.getItem(COMPLETION_TOKEN_KEY) || '';
-    if (!savedToken) return;
-    setCompletionToken(savedToken);
-    setStep(2);
-    setError('');
+    if (savedToken) {
+      setCompletionToken(savedToken);
+      setStep(2);
+      setError('');
+      return;
+    }
+    const savedPayment = sessionStorage.getItem(PENDING_PAYMENT_KEY);
+    if (!savedPayment) return;
+    try {
+      const payment = JSON.parse(savedPayment) as {
+        razorpayOrderId: string;
+        razorpayPaymentId: string;
+        razorpaySignature: string;
+      };
+      if (!payment.razorpayOrderId || !payment.razorpayPaymentId || !payment.razorpaySignature) return;
+      setPendingPayment(payment);
+      setStep(1);
+      setError('Payment received, but confirmation failed. Tap Confirm payment.');
+    } catch {
+      sessionStorage.removeItem(PENDING_PAYMENT_KEY);
+    }
   }, [open]);
 
   if (!open) return null;
@@ -82,7 +100,7 @@ export default function ExhibitApplyModal({
     setError('');
     setSaving(false);
     setCheckoutOpen(false);
-    setPendingPayment(null);
+    if (!sessionStorage.getItem(PENDING_PAYMENT_KEY)) setPendingPayment(null);
     if (!paidDetailsPending) {
       setCompletionToken('');
       sessionStorage.removeItem(COMPLETION_TOKEN_KEY);
@@ -96,11 +114,13 @@ export default function ExhibitApplyModal({
     razorpaySignature: string;
   }) => {
     setPendingPayment(payment);
+    sessionStorage.setItem(PENDING_PAYMENT_KEY, JSON.stringify(payment));
     const verified = await verifyExhibitorPayment(payment);
     if (!verified.completionToken) {
       throw new Error('Payment received, but step 2 could not be opened. Contact us with your payment id.');
     }
     sessionStorage.setItem(COMPLETION_TOKEN_KEY, verified.completionToken);
+    sessionStorage.removeItem(PENDING_PAYMENT_KEY);
     setCompletionToken(verified.completionToken);
     setPendingPayment(null);
     setStep(2);
@@ -137,6 +157,17 @@ export default function ExhibitApplyModal({
         phone: digits,
         alternativePhone: alternativeDigits,
       });
+
+      if (order.mode === 'paid' && order.completionToken) {
+        sessionStorage.setItem(COMPLETION_TOKEN_KEY, order.completionToken);
+        setCompletionToken(order.completionToken);
+        setStep(2);
+        return;
+      }
+
+      if (!order.keyId || !order.orderId || !order.amount) {
+        throw new Error('Could not start the application payment.');
+      }
 
       setCheckoutOpen(true);
       await new Promise(resolve => window.setTimeout(resolve, 50));

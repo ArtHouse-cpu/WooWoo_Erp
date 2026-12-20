@@ -20,11 +20,13 @@ export type ExhibitorApplication = {
 
 export type ExhibitorOrder = {
   success: boolean;
-  mode: 'razorpay';
-  keyId: string;
-  orderId: string;
-  amount: number;
-  currency: string;
+  mode: 'razorpay' | 'paid';
+  keyId?: string;
+  orderId?: string;
+  amount?: number;
+  currency?: string;
+  completionToken?: string;
+  detailsPending?: boolean;
 };
 
 export const createExhibitorOrder = async (payload: ExhibitorApplication) => {

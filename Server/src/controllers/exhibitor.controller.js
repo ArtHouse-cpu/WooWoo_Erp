@@ -8,6 +8,8 @@ import {sendExhibitorWhatsApp} from '../modules/customer/services/whatsapp.servi
 import {
   captureRazorpayPayment,
   createRazorpayOrder,
+  fetchRazorpayOrder,
+  fetchRazorpayOrderPayments,
   fetchRazorpayPayment,
   verifyRazorpaySignature,
 } from '../services/razorpay.service.js';
@@ -148,6 +150,103 @@ const notifyApplicationReceived = async exhibitor => {
   }
 };
 
+const fulfillPaidCheckout = async (checkout, razorpayPaymentId) => {
+  if (checkout.status === 'paid' && checkout.exhibitorId && checkout.completionToken) {
+    const existing = await Exhibitor.findById(checkout.exhibitorId);
+    if (existing) {
+      return {
+        completionToken: checkout.completionToken,
+        detailsPending: !existing.prositeUrl,
+      };
+    }
+  }
+
+  await confirmCapturedPayment({
+    razorpayOrderId: checkout.razorpayOrderId,
+    razorpayPaymentId,
+  });
+
+  const completionToken = checkout.completionToken || crypto.randomBytes(24).toString('hex');
+  let exhibitor = checkout.exhibitorId ? await Exhibitor.findById(checkout.exhibitorId) : null;
+  if (!exhibitor) {
+    exhibitor = await Exhibitor.create({
+      name: checkout.name,
+      phone: checkout.phone,
+      alternativePhone: checkout.alternativePhone || '',
+      dateOfBirth: checkout.dateOfBirth || '',
+      gender: checkout.gender || '',
+      city: checkout.city || '',
+      prositeUrl: '',
+      category: '',
+      exhibitionNumber: checkout.exhibitionNumber,
+      applicationFee: APPLICATION_FEE,
+      amountPaid: APPLICATION_FEE,
+      paymentStatus: 'paid',
+      razorpayOrderId: checkout.razorpayOrderId,
+      razorpayPaymentId,
+      paidAt: new Date(),
+      status: 'pending',
+      source: 'customer',
+    });
+    await notifyApplicationReceived(exhibitor);
+  }
+
+  checkout.status = 'paid';
+  checkout.exhibitorId = exhibitor._id;
+  checkout.razorpayPaymentId = razorpayPaymentId;
+  checkout.completionToken = completionToken;
+  await checkout.save();
+
+  return {
+    completionToken,
+    detailsPending: !exhibitor.prositeUrl,
+  };
+};
+
+const resumeCapturedCheckout = async (phone, exhibitionNumber) => {
+  const paidPending = await ExhibitorCheckout.findOne({
+    phone,
+    exhibitionNumber,
+    status: 'paid',
+    amount: APPLICATION_FEE,
+    completionToken: {$gt: ''},
+  }).sort({createdAt: -1});
+  if (paidPending?.exhibitorId) {
+    const existing = await Exhibitor.findById(paidPending.exhibitorId);
+    if (existing && !existing.prositeUrl) {
+      return {
+        completionToken: paidPending.completionToken,
+        detailsPending: true,
+      };
+    }
+  }
+
+  const openCheckouts = await ExhibitorCheckout.find({
+    phone,
+    exhibitionNumber,
+    status: {$in: ['pending', 'verifying']},
+    amount: APPLICATION_FEE,
+  }).sort({createdAt: -1});
+
+  for (const checkout of openCheckouts) {
+    let paymentId = checkout.razorpayPaymentId;
+    if (!paymentId) {
+      const payments = await fetchRazorpayOrderPayments(checkout.razorpayOrderId);
+      const captured = (payments?.items || []).find(payment => payment.status === 'captured');
+      paymentId = captured?.id || '';
+    }
+    if (!paymentId) continue;
+
+    try {
+      return await fulfillPaidCheckout(checkout, paymentId);
+    } catch (resumeError) {
+      console.error('resumeCapturedCheckout error:', resumeError?.message || resumeError);
+    }
+  }
+
+  return null;
+};
+
 const confirmCapturedPayment = async ({razorpayOrderId, razorpayPaymentId}) => {
   let payment = await fetchRazorpayPayment(razorpayPaymentId);
   if (String(payment?.order_id || '') !== razorpayOrderId) {
@@ -155,13 +254,20 @@ const confirmCapturedPayment = async ({razorpayOrderId, razorpayPaymentId}) => {
     error.status = 400;
     throw error;
   }
-  if (Number(payment?.amount) !== APPLICATION_FEE_PAISE) {
-    const error = new Error('Payment amount does not match the ₹499 application fee.');
+  const order = await fetchRazorpayOrder(razorpayOrderId);
+  if (Number(order?.amount) !== APPLICATION_FEE_PAISE) {
+    const error = new Error(`Payment amount does not match the ₹${APPLICATION_FEE} application fee.`);
+    error.status = 400;
+    throw error;
+  }
+  // Customer fee bearer adds Razorpay's convenience fee on top of the order amount.
+  if (Number(payment?.amount) < APPLICATION_FEE_PAISE) {
+    const error = new Error(`Payment amount does not match the ₹${APPLICATION_FEE} application fee.`);
     error.status = 400;
     throw error;
   }
   if (payment.status === 'authorized') {
-    payment = await captureRazorpayPayment(razorpayPaymentId, APPLICATION_FEE_PAISE, 'INR');
+    payment = await captureRazorpayPayment(razorpayPaymentId, Number(payment.amount), 'INR');
   }
   if (payment.status !== 'captured') {
     const error = new Error('Payment is not captured yet. Please try again in a moment.');
@@ -174,7 +280,7 @@ const confirmCapturedPayment = async ({razorpayOrderId, razorpayPaymentId}) => {
 export const createPublicExhibitor = async (_req, res) => {
   return res.status(402).json({
     success: false,
-    message: 'Pay the ₹499 application fee to submit this application.',
+    message: `Pay the ₹${APPLICATION_FEE} application fee to submit this application.`,
   });
 };
 
@@ -196,6 +302,17 @@ export const createExhibitorOrder = async (req, res) => {
     }
 
     const exhibitionNumber = 4;
+    const resumed = await resumeCapturedCheckout(data.phone, exhibitionNumber);
+    if (resumed) {
+      return res.status(200).json({
+        success: true,
+        mode: 'paid',
+        completionToken: resumed.completionToken,
+        detailsPending: resumed.detailsPending,
+        message: 'Payment received.',
+      });
+    }
+
     const order = await createRazorpayOrder({
       amount: APPLICATION_FEE,
       currency: 'INR',
@@ -287,10 +404,16 @@ export const verifyExhibitorPayment = async (req, res) => {
       });
     }
 
-    await confirmCapturedPayment({
-      razorpayOrderId: locked.razorpayOrderId,
-      razorpayPaymentId,
-    });
+    try {
+      await confirmCapturedPayment({
+        razorpayOrderId: locked.razorpayOrderId,
+        razorpayPaymentId,
+      });
+    } catch (confirmError) {
+      locked.status = 'pending';
+      await locked.save();
+      throw confirmError;
+    }
 
     const completionToken = crypto.randomBytes(24).toString('hex');
     let exhibitor;
@@ -320,7 +443,7 @@ export const verifyExhibitorPayment = async (req, res) => {
         await locked.save();
         return res.status(409).json({
           success: false,
-          message: 'This application is already registered. Contact us if ₹499 was deducted.',
+          message: `This application is already registered. Contact us if ₹${APPLICATION_FEE} was deducted.`,
         });
       }
       locked.status = 'pending';
@@ -356,7 +479,7 @@ export const completeExhibitorApplication = async (req, res) => {
   try {
     const completionToken = clean(req.body?.completionToken);
     if (!completionToken) {
-      return res.status(400).json({success: false, message: 'Payment confirmation is missing. Pay ₹499 again to continue.'});
+      return res.status(400).json({success: false, message: `Payment confirmation is missing. Pay ₹${APPLICATION_FEE} again to continue.`});
     }
 
     const {errors, data} = parseExhibitor({
@@ -477,7 +600,7 @@ export const createExhibitor = async (req, res) => {
     const exhibitor = await Exhibitor.create({
       ...data,
       exhibitionNumber: data.exhibitionNumber || 4,
-      applicationFee: 499,
+      applicationFee: APPLICATION_FEE,
       source: 'admin',
       status: data.status || 'pending',
     });

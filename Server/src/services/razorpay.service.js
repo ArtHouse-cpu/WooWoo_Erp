@@ -45,6 +45,16 @@ export const fetchRazorpayPayment = async paymentId => {
   return instance.payments.fetch(paymentId);
 };
 
+export const fetchRazorpayOrder = async orderId => {
+  const instance = getRazorpayInstance();
+  return instance.orders.fetch(orderId);
+};
+
+export const fetchRazorpayOrderPayments = async orderId => {
+  const instance = getRazorpayInstance();
+  return instance.orders.fetchPayments(orderId);
+};
+
 export const captureRazorpayPayment = async (paymentId, amountPaise, currency = 'INR') => {
   const instance = getRazorpayInstance();
   return instance.payments.capture(paymentId, amountPaise, currency);
