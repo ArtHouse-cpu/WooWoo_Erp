@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   ArrowRight,
   CalendarDays,
-  Check,
   ChevronRight,
   CircleCheck,
   Clock3,

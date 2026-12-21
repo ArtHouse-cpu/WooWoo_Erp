@@ -165,7 +165,10 @@ export default function ExhibitApplyModal({
         return;
       }
 
-      if (!order.keyId || !order.orderId || !order.amount) {
+      const keyId = order.keyId;
+      const orderId = order.orderId;
+      const amount = order.amount;
+      if (!keyId || !orderId || !amount) {
         throw new Error('Could not start the application payment.');
       }
 
@@ -173,9 +176,9 @@ export default function ExhibitApplyModal({
       await new Promise(resolve => window.setTimeout(resolve, 50));
       await new Promise<void>((resolve, reject) => {
         openRazorpayCheckout({
-          keyId: order.keyId,
-          orderId: order.orderId,
-          amount: order.amount,
+          keyId,
+          orderId,
+          amount,
           currency: order.currency,
           description: 'Exhibition stall application fee',
           prefill: {
