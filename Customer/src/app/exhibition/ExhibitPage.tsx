@@ -24,14 +24,12 @@ import {
   Utensils,
   Droplets,
 } from "lucide-react";
-import galleryStall from "@/assets/exhibition/gallery-stall.jpg";
-import galleryMugs from "@/assets/exhibition/gallery-mugs.jpg";
-import galleryPainter from "@/assets/exhibition/gallery-painter.jpg";
-import galleryCrowd from "@/assets/exhibition/gallery-crowd.jpg";
-import galleryJewelry from "@/assets/exhibition/gallery-jewelry.jpg";
-import exhibitorArt from "@/assets/exhibition/exhibitor-art.jpg";
-import exhibitorCraft from "@/assets/exhibition/exhibitor-craft.jpg";
-import exhibitorFashion from "@/assets/exhibition/exhibitor-fashion.jpg";
+import exhibitTeam from "@/assets/exhibition/exhibit-team.jpg";
+import exhibitStall from "@/assets/exhibition/exhibit-stall.jpg";
+import exhibitGroupStanding from "@/assets/exhibition/exhibit-group-standing.jpg";
+import exhibitGroupSeated from "@/assets/exhibition/exhibit-group-seated.jpg";
+import exhibitGroupStanding2 from "@/assets/exhibition/exhibit-group-standing-2.jpg";
+import exhibitTeam2 from "@/assets/exhibition/exhibit-team-2.jpg";
 import ExhibitApplyModal from "../../components/exhibition/ExhibitApplyModal";
 
 const HELP_WHATSAPP_URL = `https://wa.me/918073988123?text=${encodeURIComponent(
@@ -125,17 +123,17 @@ const faqs = [
 
 const testimonials = [
   {
-    image: exhibitorArt,
+    image: exhibitStall,
     role: "Art Exhibitor",
     quote: "“Amazing footfall and a super supportive team!”",
   },
   {
-    image: exhibitorCraft,
+    image: exhibitGroupStanding,
     role: "Craft Exhibitor",
     quote: "“Great exposure, connects and sales!”",
   },
   {
-    image: exhibitorFashion,
+    image: exhibitGroupSeated,
     role: "Fashion Exhibitor",
     quote: "“The vibe, audience and overall experience was fantastic!”",
   },
@@ -148,11 +146,12 @@ export default function ExhibitPage() {
 
   const gallery = useMemo(
     () => [
-      { src: galleryStall, alt: "Visitors browsing art stalls", wide: true },
-      { src: galleryMugs, alt: "Hand-painted ceramic mugs" },
-      { src: galleryPainter, alt: "An artist painting at the exhibition" },
-      { src: galleryCrowd, alt: "Crowd walking through the exhibition hall" },
-      { src: galleryJewelry, alt: "Handmade jewellery on display" },
+      { src: exhibitTeam, alt: "Exhibitors together at the WooWoo exhibition", wide: true },
+      { src: exhibitStall, alt: "An exhibitor at an art stall" },
+      { src: exhibitGroupStanding, alt: "Exhibitors standing together at the stall" },
+      { src: exhibitGroupSeated, alt: "Exhibitors seated at the exhibition" },
+      { src: exhibitGroupStanding2, alt: "The exhibition team with exhibitors" },
+      { src: exhibitTeam2, alt: "Exhibitors gathered under the exhibition canopy" },
     ],
     [],
   );
@@ -378,18 +377,13 @@ export default function ExhibitPage() {
               className="h-[168px] w-full rounded-2xl object-cover"
             />
             <div className="grid grid-cols-2 gap-2">
-              {gallery.slice(1).map((item, index) => (
+              {gallery.slice(1, 5).map((item) => (
                 <div key={item.alt} className="relative">
                   <img
                     src={item.src}
                     alt={item.alt}
                     className="h-[80px] w-full rounded-xl object-cover"
                   />
-                  {index === 3 && !galleryOpen ? (
-                    <span className="absolute inset-0 grid place-items-center rounded-xl bg-[#4c1d95]/55 text-[11px] font-extrabold text-white">
-                      +24 More
-                    </span>
-                  ) : null}
                 </div>
               ))}
             </div>
