@@ -31,6 +31,7 @@ import exhibitGroupSeated from "@/assets/exhibition/exhibit-group-seated.jpg";
 import exhibitGroupStanding2 from "@/assets/exhibition/exhibit-group-standing-2.jpg";
 import exhibitTeam2 from "@/assets/exhibition/exhibit-team-2.jpg";
 import ExhibitApplyModal from "../../components/exhibition/ExhibitApplyModal";
+import ExhibitTermsModal from "../../components/exhibition/ExhibitTermsModal";
 
 const HELP_WHATSAPP_URL = `https://wa.me/918073988123?text=${encodeURIComponent(
   "Hi, I need help with stall registration for the 4th Creative Exhibition.",
@@ -141,6 +142,7 @@ const testimonials = [
 
 export default function ExhibitPage() {
   const [applyOpen, setApplyOpen] = useState(false);
+  const [termsOpen, setTermsOpen] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [galleryOpen, setGalleryOpen] = useState(false);
 
@@ -182,7 +184,7 @@ export default function ExhibitPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[480px] px-4 pb-40 pt-3">
+      <main className="mx-auto max-w-[480px] px-4 pb-52 pt-3">
         <section className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-[#5b21b6] via-[#6d28d9] to-[#7c3aed] px-5 py-6 text-white shadow-[0_16px_30px_rgba(91,33,182,0.28)]">
           <span className="absolute -right-6 -top-8 h-28 w-28 rounded-full bg-white/10" />
           <span className="absolute -bottom-10 right-8 h-24 w-24 rounded-full bg-[#c4b5fd]/30" />
@@ -477,7 +479,16 @@ export default function ExhibitPage() {
         </section>
 
         <section className="mt-4 rounded-[22px] bg-white p-4 shadow-sm">
-          <h2 className="text-[18px] font-black text-[#3b0764]">FAQs</h2>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-[18px] font-black text-[#3b0764]">FAQs</h2>
+            <button
+              type="button"
+              onClick={() => setTermsOpen(true)}
+              className="text-[12px] font-bold text-[#7c3aed] cursor-pointer underline"
+            >
+              Terms
+            </button>
+          </div>
           <div className="mt-2 divide-y divide-violet-100">
             {faqs.map((item, index) => {
               const open = openFaq === index;
@@ -508,15 +519,33 @@ export default function ExhibitPage() {
         </section>
       </main>
 
-      {applyOpen ? null : (
+      {applyOpen || termsOpen ? null : (
         <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40">
           <div className="pointer-events-auto mx-auto max-w-[480px] bg-gradient-to-t from-[#f6f1ff] via-[#f6f1ff] to-transparent px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-5">
             <ApplyButton onClick={() => setApplyOpen(true)} />
+            <div className="mt-2.5 flex items-center justify-center gap-2">
+              <div className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-[#e11d48] bg-white px-2.5 py-1.5">
+                <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-[#e11d48] text-[#e11d48]">
+                  <Clock3 size={12} strokeWidth={2.4} />
+                </span>
+                <p className="truncate text-[11px] font-extrabold leading-none text-[#3b0764]">
+                  Application closes in{" "}
+                  <span className="text-[#e11d48]">3 Days.</span>
+                </p>
+              </div>
+              <div className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#e11d48] px-2.5 py-1.5 text-white">
+                <Store size={14} strokeWidth={2.2} />
+                <p className="text-[11px] font-extrabold leading-none">
+                  Only <span className="text-[#facc15]">5 Stalls Left</span>
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       )}
 
       <ExhibitApplyModal open={applyOpen} onClose={() => setApplyOpen(false)} />
+      <ExhibitTermsModal open={termsOpen} onClose={() => setTermsOpen(false)} />
     </div>
   );
 }

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { RefreshCw, Trash2 } from "lucide-react";
+import { Eye, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "react-toastify";
 import {
+  handleApproveExhibitor,
   handleDeleteExhibitor,
   handleGetExhibitors,
   handleUpdateExhibitor,
@@ -9,6 +10,9 @@ import {
 } from "@/services/apiClient";
 import { PERMISSIONS } from "@/constants/permissions";
 import { usePermission } from "@/hooks/usePermission";
+import { useAuthStore } from "@/store/authStore";
+import ExhibitorApproveModal from "./ExhibitorApproveModal";
+import { formatDateTime } from "../affiliate/components/affiliateShared";
 
 const STATUSES = ["pending", "selected", "rejected", "confirmed"] as const;
 
@@ -34,9 +38,12 @@ export default function ExhibitorTable() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [paymentStatus, setPaymentStatus] = useState("");
+  const [approving, setApproving] = useState<ExhibitorRecord | null>(null);
+  const [savingApproval, setSavingApproval] = useState(false);
   const { can } = usePermission();
   const canUpdate = can(PERMISSIONS.EXHIBITION_UPDATE);
   const canDelete = can(PERMISSIONS.EXHIBITION_DELETE);
+  const receivedByDefault = useAuthStore((state) => state.user?.fullName || "");
 
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -74,6 +81,8 @@ export default function ExhibitorTable() {
         row.paymentStatus,
         row.razorpayPaymentId,
         row.razorpayOrderId,
+        row.approvalInvoiceNumber,
+        row.approvalReceivedBy,
       ]
         .join(" ")
         .toLowerCase()
@@ -94,6 +103,59 @@ export default function ExhibitorTable() {
       }
     } catch (error) {
       toast.error(getErrorMessage(error, "Could not update status."));
+    }
+  };
+//Delete Api call
+  const approve = async (payload: {
+    paymentMode: string;
+    invoiceNumber: string;
+    amount: string;
+    membership: "yes" | "no" | "";
+    receivedBy: string;
+    proof: File | null;
+  }) => {
+    if (!approving) return;
+    if (!payload.paymentMode) {
+      toast.error("Select a payment mode.");
+      return;
+    }
+    if (payload.membership !== "yes" && payload.membership !== "no") {
+      toast.error("Select membership yes or no.");
+      return;
+    }
+    if (!payload.invoiceNumber.trim()) {
+      toast.error("Invoice number is required.");
+      return;
+    }
+    if (!Number(payload.amount) || Number(payload.amount) <= 0) {
+      toast.error("Enter a valid amount.");
+      return;
+    }
+    if (!payload.receivedBy.trim()) {
+      toast.error("Received by is required.");
+      return;
+    }
+    if (!payload.proof && !approving.approvalProofUrl) {
+      toast.error("Upload proof of payment.");
+      return;
+    }
+
+    setSavingApproval(true);
+    try {
+      const res = await handleApproveExhibitor(approving._id, payload);
+      setRows((prev) => prev.map((row) => (row._id === approving._id ? res.data : row)));
+      setApproving(null);
+      if (res.whatsappDelivered === false) {
+        toast.error("Approved, but the WhatsApp confirmation was not sent.");
+      } else if (res.whatsappDelivered) {
+        toast.success("Approved and WhatsApp confirmation sent.");
+      } else {
+        toast.success("Exhibitor approved");
+      }
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Could not approve exhibitor."));
+    } finally {
+      setSavingApproval(false);
     }
   };
 
@@ -169,19 +231,20 @@ export default function ExhibitorTable() {
               <th className="px-3 py-3">Payment</th>
               <th className="px-3 py-3">Status</th>
               <th className="px-3 py-3">Applied</th>
+              <th className="px-3 py-3">Approve</th>
               <th className="px-3 py-3">Actions</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={8} className="px-3 py-8 text-center text-slate-500">
+                <td colSpan={9} className="px-3 py-8 text-center text-slate-500">
                   Loading exhibitors…
                 </td>
               </tr>
             ) : visible.length === 0 ? (
               <tr>
-                <td colSpan={8} className="px-3 py-8 text-center text-slate-500">
+                <td colSpan={9} className="px-3 py-8 text-center text-slate-500">
                   No exhibitor applications yet.
                 </td>
               </tr>
@@ -218,9 +281,9 @@ export default function ExhibitorTable() {
                     <div className="text-xs text-slate-500">
                       {row.razorpayPaymentId || "No Razorpay payment"}
                     </div>
-                    {row.paidAt ? (
-                      <div className="text-xs text-slate-400">{formatDate(row.paidAt)}</div>
-                    ) : null}
+                    {/* {row.paidAt ? (
+                      <div className="text-xs text-slate-400">{formatDateTime(row.paidAt)}</div>
+                    ) : null} */}
                   </td>
                   <td className="px-3 py-3">
                     {canUpdate ? (
@@ -239,7 +302,17 @@ export default function ExhibitorTable() {
                       row.status
                     )}
                   </td>
-                  <td className="px-3 py-3 whitespace-nowrap">{formatDate(row.createdAt)}</td>
+                  <td className="px-3 py-3 whitespace-nowrap">{formatDateTime(row.createdAt)}</td>
+                  <td className="px-3 py-3">
+                    <button
+                      type="button"
+                      onClick={() => setApproving(row)}
+                      className="rounded-md p-1.5 text-green-600 hover:bg-green-50"
+                      aria-label={`Open ${row.name}`}
+                    >
+                      <Eye size={16} />
+                    </button>
+                  </td>
                   <td className="px-3 py-3">
                     {canDelete ? (
                       <button
@@ -258,6 +331,17 @@ export default function ExhibitorTable() {
           </tbody>
         </table>
       </div>
+
+      <ExhibitorApproveModal
+        exhibitor={approving}
+        receivedByDefault={receivedByDefault}
+        canApprove={canUpdate}
+        saving={savingApproval}
+        onClose={() => {
+          if (!savingApproval) setApproving(null);
+        }}
+        onApprove={(payload) => void approve(payload)}
+      />
     </div>
   );
 }

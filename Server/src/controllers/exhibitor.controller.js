@@ -1,10 +1,16 @@
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
+import {fileURLToPath} from 'url';
+import multer from 'multer';
 import Exhibitor, {
   EXHIBITOR_CATEGORIES,
+  EXHIBITOR_PAYMENT_MODES,
   EXHIBITOR_STATUSES,
 } from '../models/exhibitor.model.js';
 import ExhibitorCheckout from '../models/exhibitorCheckout.model.js';
 import {sendExhibitorWhatsApp} from '../modules/customer/services/whatsapp.service.js';
+import {uploadOnCloudinary} from '../utils/cloudinary.js';
 import {
   captureRazorpayPayment,
   createRazorpayOrder,
@@ -17,6 +23,39 @@ import {
 const APPROVED_STATUSES = new Set(['selected', 'confirmed']);
 const APPLICATION_FEE = 499;
 const APPLICATION_FEE_PAISE = APPLICATION_FEE * 100;
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const localUploadsDir = path.resolve(__dirname, '../../uploads/exhibitors');
+const tmpUploadsDir = path.join('/tmp', 'uploads', 'exhibitors');
+
+let uploadsDir = localUploadsDir;
+try {
+  fs.mkdirSync(localUploadsDir, {recursive: true});
+} catch {
+  fs.mkdirSync(tmpUploadsDir, {recursive: true});
+  uploadsDir = tmpUploadsDir;
+}
+
+const proofStorage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, uploadsDir),
+  filename: (_req, file, cb) => {
+    const safe = String(file.originalname || 'proof').replace(/[^\w.-]+/g, '');
+    cb(null, `${Date.now()}-${safe || 'proof'}`);
+  },
+});
+
+export const uploadExhibitorProof = multer({
+  storage: proofStorage,
+  limits: {fileSize: 5 * 1024 * 1024, files: 1},
+  fileFilter: (_req, file, cb) => {
+    if (/^image\/(jpeg|jpg|png|webp)$/i.test(file.mimetype)) {
+      cb(null, true);
+      return;
+    }
+    cb(new Error('Upload a JPG, PNG, or WEBP proof image.'));
+  },
+});
 
 const normalizePhone = value => {
   const digits = String(value || '').replace(/\D/g, '');
@@ -129,6 +168,14 @@ const toRow = doc => ({
   razorpayPaymentId: doc.razorpayPaymentId || '',
   paidAt: doc.paidAt || null,
   status: doc.status,
+  approvalPaymentMode: doc.approvalPaymentMode || '',
+  approvalInvoiceNumber: doc.approvalInvoiceNumber || '',
+  approvalAmount: doc.approvalAmount || 0,
+  approvalMembership:
+    doc.approvalMembership === true ? true : doc.approvalMembership === false ? false : null,
+  approvalReceivedBy: doc.approvalReceivedBy || '',
+  approvalProofUrl: doc.approvalProofUrl || '',
+  approvedAt: doc.approvedAt || null,
   notes: doc.notes || '',
   source: doc.source,
   createdAt: doc.createdAt,
@@ -674,6 +721,117 @@ export const updateExhibitor = async (req, res) => {
     }
     console.error('updateExhibitor error:', error);
     return res.status(500).json({success: false, message: 'Could not update exhibitor.'});
+  }
+};
+
+const parseMembership = value => {
+  const raw = clean(value).toLowerCase();
+  if (raw === 'yes' || raw === 'true' || raw === '1') return true;
+  if (raw === 'no' || raw === 'false' || raw === '0') return false;
+  return null;
+};
+
+const storeProofImage = async filePath => {
+  const uploadedUrl = await uploadOnCloudinary(filePath, {
+    folder: 'woowoo/exhibitors',
+  });
+  if (uploadedUrl) return uploadedUrl;
+
+  if (filePath && fs.existsSync(filePath) && uploadsDir === localUploadsDir) {
+    return `/uploads/exhibitors/${path.basename(filePath)}`;
+  }
+  return '';
+};
+
+export const approveExhibitor = async (req, res) => {
+  try {
+    const paymentMode = clean(req.body?.paymentMode);
+    const invoiceNumber = clean(req.body?.invoiceNumber);
+    const amount = Number(req.body?.amount);
+    const membership = parseMembership(req.body?.membership);
+    const receivedBy = clean(req.body?.receivedBy);
+    const errors = [];
+
+    if (!EXHIBITOR_PAYMENT_MODES.includes(paymentMode)) {
+      errors.push('Select a payment mode.');
+    }
+    if (!invoiceNumber) errors.push('Invoice number is required.');
+    if (!Number.isFinite(amount) || amount <= 0) {
+      errors.push('Enter a valid amount.');
+    }
+    if (membership === null) errors.push('Select membership yes or no.');
+    if (!receivedBy) errors.push('Received by is required.');
+
+    const exhibitor = await Exhibitor.findById(req.params.id);
+    if (!exhibitor) {
+      if (req.file?.path && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+      return res.status(404).json({success: false, message: 'Exhibitor not found.'});
+    }
+
+    if (!req.file?.path && !exhibitor.approvalProofUrl) {
+      errors.push('Upload proof of payment.');
+    }
+    if (errors.length) {
+      if (req.file?.path && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+      return res.status(400).json({success: false, message: errors.join(' ')});
+    }
+
+    let proofUrl = exhibitor.approvalProofUrl || '';
+    if (req.file?.path) {
+      proofUrl = await storeProofImage(req.file.path);
+      if (!proofUrl) {
+        return res.status(500).json({
+          success: false,
+          message: 'Could not store the payment proof.',
+        });
+      }
+    }
+
+    const previousStatus = exhibitor.status;
+    exhibitor.approvalPaymentMode = paymentMode;
+    exhibitor.approvalInvoiceNumber = invoiceNumber;
+    exhibitor.approvalAmount = amount;
+    exhibitor.approvalMembership = membership;
+    exhibitor.approvalReceivedBy = receivedBy;
+    exhibitor.approvalProofUrl = proofUrl;
+    exhibitor.approvedAt = exhibitor.approvedAt || new Date();
+    if (!APPROVED_STATUSES.has(exhibitor.status)) {
+      exhibitor.status = 'selected';
+    }
+    await exhibitor.save();
+
+    const becameApproved =
+      APPROVED_STATUSES.has(exhibitor.status) &&
+      !APPROVED_STATUSES.has(previousStatus);
+    let whatsapp = null;
+    if (becameApproved && exhibitor.phone) {
+      try {
+        whatsapp = await sendExhibitorWhatsApp({
+          to: exhibitor.phone,
+          templateName: 'exselectstall',
+        });
+      } catch (whatsappError) {
+        console.error('approveExhibitor WhatsApp error:', whatsappError?.message || whatsappError);
+        whatsapp = {delivered: false};
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Exhibitor approved.',
+      data: toRow(exhibitor),
+      whatsappDelivered: whatsapp ? Boolean(whatsapp.delivered) : undefined,
+    });
+  } catch (error) {
+    if (req.file?.path && fs.existsSync(req.file.path)) {
+      try {
+        fs.unlinkSync(req.file.path);
+      } catch {
+        // The proof file is already gone.
+      }
+    }
+    console.error('approveExhibitor error:', error);
+    return res.status(500).json({success: false, message: 'Could not approve exhibitor.'});
   }
 };
 

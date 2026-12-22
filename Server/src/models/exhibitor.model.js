@@ -11,6 +11,8 @@ export const EXHIBITOR_CATEGORIES = [
 
 export const EXHIBITOR_STATUSES = ['pending', 'selected', 'rejected', 'confirmed'];
 
+export const EXHIBITOR_PAYMENT_MODES = ['UPI', 'Cash', 'Card', 'Wallet'];
+
 const exhibitorSchema = new mongoose.Schema(
   {
     name: {type: String, required: true, trim: true},
@@ -37,6 +39,17 @@ const exhibitorSchema = new mongoose.Schema(
       enum: EXHIBITOR_STATUSES,
       default: 'pending',
     },
+    approvalPaymentMode: {
+      type: String,
+      enum: [...EXHIBITOR_PAYMENT_MODES, ''],
+      default: '',
+    },
+    approvalInvoiceNumber: {type: String, trim: true, default: ''},
+    approvalAmount: {type: Number, default: 0, min: 0},
+    approvalMembership: {type: Boolean, default: null},
+    approvalReceivedBy: {type: String, trim: true, default: ''},
+    approvalProofUrl: {type: String, trim: true, default: ''},
+    approvedAt: {type: Date, default: null},
     notes: {type: String, trim: true, default: ''},
     source: {type: String, enum: ['customer', 'admin'], default: 'customer'},
   },

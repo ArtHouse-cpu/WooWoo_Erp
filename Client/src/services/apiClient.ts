@@ -1087,7 +1087,7 @@ export type ExhibitionPassPersonPayload = {
   fullName: string;
   phone: string;
   age: number;
-  exhibtion
+  exhibtion:any;
   gender: string;
   interests: string[];
 };
@@ -1110,11 +1110,19 @@ export type ExhibitorRecord = {
   razorpayPaymentId: string;
   paidAt: string | null;
   status: string;
+  approvalPaymentMode: string;
+  approvalInvoiceNumber: string;
+  approvalAmount: number;
+  approvalMembership: boolean | null;
+  approvalReceivedBy: string;
+  approvalProofUrl: string;
+  approvedAt: string | null;
   notes: string;
   source: string;
   createdAt: string;
   updatedAt: string;
 };
+
 
 export const handleGetExhibitors = async (
   signal?: AbortSignal,
@@ -1135,6 +1143,30 @@ export const handleDeleteExhibitor = async (
   id: string,
 ): Promise<{ success: boolean; message: string }> => {
   const response = await axiosInstance.delete(`/api/exhibitor/${id}`);
+  return response.data;
+};
+
+export const handleApproveExhibitor = async (
+  id: string,
+  payload: {
+    paymentMode: string;
+    invoiceNumber: string;
+    amount: string;
+    membership: "yes" | "no" | "";
+    receivedBy: string;
+    proof?: File | null;
+  },
+): Promise<{ success: boolean; data: ExhibitorRecord; whatsappDelivered?: boolean }> => {
+  const body = new FormData();
+  body.append("paymentMode", payload.paymentMode);
+  body.append("invoiceNumber", payload.invoiceNumber);
+  body.append("amount", payload.amount);
+  body.append("membership", payload.membership);
+  body.append("receivedBy", payload.receivedBy);
+  if (payload.proof) body.append("proof", payload.proof);
+  const response = await axiosInstance.post(`/api/exhibitor/${id}/approve`, body, {
+    headers: { "Content-Type": undefined },
+  });
   return response.data;
 };
 
