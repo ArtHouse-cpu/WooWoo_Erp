@@ -4,7 +4,7 @@ export const EXHIBITION_EVENT = {
   organizer: 'WOO WOO Art House',
   venue: 'WOO WOO Art House, Bhilai, Chhattisgarh',
   dateLabel: '23 & 24 Jan 2027',
-  timeLabel: '10:00 AM – 9:00 PM',
+  timeLabel: '12 noon to 9:00 pm',
   passType: 'Free Entry',
   mapUrl: 'https://maps.app.goo.gl/NmQYkYtfFn8boMEi7',
   instagramUrl: 'https://www.instagram.com/woowoo_art_house/',
@@ -52,11 +52,13 @@ export const editionFor = (exhibitionNumber?: number) =>
         edition: '4th Edition',
         name: '4th Creative Exhibition',
         dateLabel: '23 & 24 Jan 2027',
+        timeLabel: '12 noon to 9:00 pm',
       }
     : {
         edition: '3rd Edition',
         name: '3rd Creative Exhibition',
         dateLabel: '10 & 11 Oct 2026',
+        timeLabel: '10:00 AM – 9:00 PM',
       };
 
 export const passInterests = (pass: EntryPass): string[] =>

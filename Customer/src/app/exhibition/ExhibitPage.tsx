@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowRight,
   CalendarDays,
+  Check,
   ChevronRight,
   CircleCheck,
   Clock3,
@@ -19,6 +20,8 @@ import {
   Scissors,
   Shirt,
   ShoppingBag,
+  Sparkles,
+  Star,
   Store,
   Users,
   Utensils,
@@ -184,7 +187,7 @@ export default function ExhibitPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[480px] px-4 pb-52 pt-3">
+      <main className="mx-auto max-w-[480px] px-4 pb-60 pt-3">
         <section className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-[#5b21b6] via-[#6d28d9] to-[#7c3aed] px-5 py-6 text-white shadow-[0_16px_30px_rgba(91,33,182,0.28)]">
           <span className="absolute -right-6 -top-8 h-28 w-28 rounded-full bg-white/10" />
           <span className="absolute -bottom-10 right-8 h-24 w-24 rounded-full bg-[#c4b5fd]/30" />
@@ -311,22 +314,48 @@ export default function ExhibitPage() {
         </section>
 
         <section className="mt-4">
-          <p className="mb-2 text-center">
-            <span className="rounded-full bg-[#fbbf24] px-2.5 py-0.5 text-[10px] font-black text-[#3b0764]">
-              Flat ₹1,000 OFF
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="text-[16px] font-extrabold text-[#3b0764]">
+              Choose Your Stall
+            </h2>
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#e11d8a] px-2.5 py-1 text-[10px] font-black text-white">
+              <Sparkles size={11} />
+              Flat ₹2,500 OFF
             </span>
-          </p>
-          <div className="grid grid-cols-2 gap-2">
-            <div className="rounded-[20px] bg-white p-3 shadow-sm">
-              <p className="text-[22px] font-black text-[#3b0764]">₹4,999</p>
-              <p className="text-[12px] font-semibold text-slate-500">
-                Regular
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            <div className="rounded-[18px] border border-violet-200 bg-white px-2 py-3 text-center shadow-sm">
+              <p className="text-[18px] font-black text-[#3b0764]">₹6,499</p>
+              <Store size={16} className="mx-auto mt-2 text-[#7c3aed]" />
+              <p className="mt-2 text-[10px] font-extrabold leading-tight text-[#4c1d95]">
+                Non Premium
+              </p>
+              <p className="text-[10px] font-bold leading-tight text-[#6d28d9]">
+                + No Prosite
               </p>
             </div>
-            <div className="rounded-[20px] bg-gradient-to-br from-[#6d28d9] to-[#4c1d95] p-3 text-white shadow-sm">
-              <p className="text-[22px] font-black">₹3,999</p>
-              <p className="text-[12px] font-semibold text-white/80">
-                For Premium Members
+            <div className="rounded-[18px] border border-violet-200 bg-white px-2 py-3 text-center shadow-sm">
+              <p className="text-[18px] font-black text-[#3b0764]">₹4,999</p>
+              <Store size={16} className="mx-auto mt-2 text-[#7c3aed]" />
+              <p className="mt-2 text-[10px] font-extrabold leading-tight text-[#4c1d95]">
+                Non Premium
+              </p>
+              <p className="text-[10px] font-bold leading-tight text-[#6d28d9]">
+                + Prosite
+              </p>
+            </div>
+            <div className="relative rounded-[18px] bg-gradient-to-br from-[#6d28d9] to-[#4c1d95] px-2 py-3 text-center text-white shadow-sm">
+              <span className="absolute -top-2 left-1/2 inline-flex -translate-x-1/2 items-center gap-0.5 whitespace-nowrap rounded-full bg-[#fbbf24] px-1.5 py-0.5 text-[8px] font-black text-[#3b0764]">
+                <Star size={8} fill="currentColor" />
+                Recommended
+              </span>
+              <p className="mt-1 text-[18px] font-black">₹3,999</p>
+              <Store size={16} className="mx-auto mt-2 text-white" />
+              <p className="mt-2 text-[10px] font-extrabold leading-tight">
+                Premium
+              </p>
+              <p className="text-[10px] font-bold leading-tight text-white/85">
+                + Prosite
               </p>
             </div>
           </div>
@@ -523,6 +552,12 @@ export default function ExhibitPage() {
         <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40">
           <div className="pointer-events-auto mx-auto max-w-[480px] bg-gradient-to-t from-[#f6f1ff] via-[#f6f1ff] to-transparent px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-5">
             <ApplyButton onClick={() => setApplyOpen(true)} />
+            <p className="mt-2 flex items-start gap-1.5 px-1 text-[12px] font-semibold leading-snug text-[#6d28d9]">
+              <Check size={14} className="mt-0.5 shrink-0" strokeWidth={2.6} />
+              <span>
+                ₹499 will be adjusted in your stall booking if selected, OR 100% refundable if not selected.
+              </span>
+            </p>
             <div className="mt-2.5 flex items-center justify-center gap-2">
               <div className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-[#e11d48] bg-white px-2.5 py-1.5">
                 <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-[#e11d48] text-[#e11d48]">

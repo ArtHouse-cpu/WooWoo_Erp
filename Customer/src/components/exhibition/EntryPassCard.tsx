@@ -117,7 +117,7 @@ export default function EntryPassCard({pass, ref}: Props) {
 
         <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
           <Detail icon={<CalendarDays size={10} />} label="Date" value={edition.dateLabel} />
-          <Detail icon={<Clock3 size={10} />} label="Time" value={EXHIBITION_EVENT.timeLabel} />
+          <Detail icon={<Clock3 size={10} />} label="Time" value={edition.timeLabel} />
         </div>
 
         <div className="mt-3">
