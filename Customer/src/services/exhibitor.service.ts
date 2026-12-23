@@ -50,7 +50,8 @@ export const verifyExhibitorPayment = async (payload: {
 
 export const completeExhibitorApplication = async (payload: {
   completionToken: string;
-  prositeUrl: string;
+  prositeUrl?: string;
+  portfolioUrl?: string;
   category: string;
 }) => {
   const {data} = await publicApi.post<{success: boolean; message: string}>('/complete', payload);

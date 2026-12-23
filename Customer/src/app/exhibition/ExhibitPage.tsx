@@ -78,8 +78,8 @@ const steps = [
   },
   {
     title: "2. Details Submission",
-    text: "Submit exhibition details with your",
-    highlight: "Atives Prosite URL",
+    text: "Submit your Prosite, Instagram,",
+    highlight: "or portfolio URL",
     icon: Laptop,
   },
   {
@@ -105,7 +105,7 @@ const faqs = [
   },
   {
     q: "Is an Atives Prosite URL mandatory for selection?",
-    a: "Yes. The Prosite URL is required so the team can review your portfolio before selection.",
+    a: "No. You can share an Atives Prosite URL, or an Instagram, website, or portfolio URL.",
   },
   {
     q: "What is the ₹499 application fee for?",
@@ -313,51 +313,28 @@ export default function ExhibitPage() {
           </div>
         </section>
 
-        <section className="mt-4">
-          <div className="mb-3 flex items-center justify-between gap-2">
+        <section className="mt-4 rounded-[22px] bg-white p-3 shadow-sm">
+          <div className="mb-3 flex items-center justify-between gap-2 px-1">
             <h2 className="text-[16px] font-extrabold text-[#3b0764]">
-              Choose Your Stall
+              Stall Pricings
             </h2>
             <span className="inline-flex items-center gap-1 rounded-full bg-[#e11d8a] px-2.5 py-1 text-[10px] font-black text-white">
               <Sparkles size={11} />
               Flat ₹2,500 OFF
             </span>
           </div>
-          <div className="grid grid-cols-3 gap-2">
-            <div className="rounded-[18px] border border-violet-200 bg-white px-2 py-3 text-center shadow-sm">
-              <p className="text-[18px] font-black text-[#3b0764]">₹6,499</p>
-              <Store size={16} className="mx-auto mt-2 text-[#7c3aed]" />
-              <p className="mt-2 text-[10px] font-extrabold leading-tight text-[#4c1d95]">
-                Non Premium
-              </p>
-              <p className="text-[10px] font-bold leading-tight text-[#6d28d9]">
-                + No Prosite
-              </p>
-            </div>
-            <div className="rounded-[18px] border border-violet-200 bg-white px-2 py-3 text-center shadow-sm">
-              <p className="text-[18px] font-black text-[#3b0764]">₹4,999</p>
-              <Store size={16} className="mx-auto mt-2 text-[#7c3aed]" />
-              <p className="mt-2 text-[10px] font-extrabold leading-tight text-[#4c1d95]">
-                Non Premium
-              </p>
-              <p className="text-[10px] font-bold leading-tight text-[#6d28d9]">
-                + Prosite
-              </p>
-            </div>
-            <div className="relative rounded-[18px] bg-gradient-to-br from-[#6d28d9] to-[#4c1d95] px-2 py-3 text-center text-white shadow-sm">
-              <span className="absolute -top-2 left-1/2 inline-flex -translate-x-1/2 items-center gap-0.5 whitespace-nowrap rounded-full bg-[#fbbf24] px-1.5 py-0.5 text-[8px] font-black text-[#3b0764]">
-                <Star size={8} fill="currentColor" />
-                Recommended
-              </span>
-              <p className="mt-1 text-[18px] font-black">₹3,999</p>
-              <Store size={16} className="mx-auto mt-2 text-white" />
-              <p className="mt-2 text-[10px] font-extrabold leading-tight">
-                Premium
-              </p>
-              <p className="text-[10px] font-bold leading-tight text-white/85">
-                + Prosite
-              </p>
-            </div>
+          <div className="mt-3 grid grid-cols-3 gap-2 pt-1">
+            <StallPriceCard price="₹6,499" member="Non Premium" prosite="+ No Prosite" />
+            <StallPriceCard price="₹4,999" member="Non Premium" prosite="+ Prosite" />
+            <StallPriceCard price="₹3,999" member="Premium" prosite="+ Prosite" recommended />
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2 px-1">
+            <p className="text-[10px] font-semibold leading-snug text-slate-500">
+              <span className="font-extrabold text-[#4c1d95]">Premium Membership:</span> Exclusive benefits, priority access and special member perks.
+            </p>
+            <p className="text-[10px] font-semibold leading-snug text-slate-500">
+              <span className="font-extrabold text-[#4c1d95]">Atives Prosite URL:</span> A unified portfolio for creatives to showcase work, products and services.
+            </p>
           </div>
         </section>
 
@@ -581,6 +558,49 @@ export default function ExhibitPage() {
 
       <ExhibitApplyModal open={applyOpen} onClose={() => setApplyOpen(false)} />
       <ExhibitTermsModal open={termsOpen} onClose={() => setTermsOpen(false)} />
+    </div>
+  );
+}
+
+function StallPriceCard({
+  price,
+  member,
+  prosite,
+  recommended = false,
+}: {
+  price: string;
+  member: string;
+  prosite: string;
+  recommended?: boolean;
+}) {
+  return (
+    <div
+      className={`relative rounded-[18px] px-2 pb-3 pt-4 text-center shadow-sm ${
+        recommended
+          ? "bg-gradient-to-br from-[#6d28d9] to-[#4c1d95] text-white"
+          : "border border-violet-200 bg-white text-[#3b0764]"
+      }`}
+    >
+      {recommended ? (
+        <span className="absolute -top-2 left-1/2 inline-flex -translate-x-1/2 items-center gap-0.5 whitespace-nowrap rounded-full bg-[#fbbf24] px-1.5 py-0.5 text-[8px] font-black text-[#3b0764]">
+          <Star size={8} fill="currentColor" />
+          Recommended
+        </span>
+      ) : null}
+      <p className="text-[18px] font-black">{price}</p>
+      <div className="mt-1.5 flex items-center justify-center gap-1">
+        <span className={`rounded-full px-1.5 py-0.5 text-[8px] font-black ${recommended ? "bg-white text-[#6d28d9]" : "bg-[#6d28d9] text-white"}`}>
+          2 Days
+        </span>
+        <span className={`rounded-full px-1.5 py-0.5 text-[8px] font-black ${recommended ? "bg-white/20 text-white" : "bg-violet-100 text-[#6d28d9]"}`}>
+          Stall
+        </span>
+      </div>
+      <Store size={16} className={`mx-auto mt-2 ${recommended ? "text-white" : "text-[#7c3aed]"}`} />
+      <p className="mt-2 text-[10px] font-extrabold leading-tight">{member}</p>
+      <p className={`text-[10px] font-bold leading-tight ${recommended ? "text-white/85" : "text-[#6d28d9]"}`}>
+        {prosite}
+      </p>
     </div>
   );
 }

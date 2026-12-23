@@ -68,6 +68,7 @@ const clean = value => String(value || '').trim();
 
 const PROSITE_PATTERN = /^(?:https?:\/\/)?(?:www\.)?1atives\.com\/(pro|biz)\/([a-z0-9][a-z0-9_-]*)\/?$/i;
 const PROSITE_FORMAT_MESSAGE = 'Enter a URL like 1atives.com/pro/your-name or 1atives.com/biz/your-name.';
+const PORTFOLIO_FORMAT_MESSAGE = 'Enter a valid Instagram, website, or portfolio URL.';
 
 const normalizeProsite = value => {
   const raw = clean(value);
@@ -75,6 +76,19 @@ const normalizeProsite = value => {
   const match = raw.match(PROSITE_PATTERN);
   if (!match) return '';
   return `https://1atives.com/${match[1].toLowerCase()}/${match[2].toLowerCase()}`;
+};
+
+const normalizePortfolio = value => {
+  const raw = clean(value);
+  if (!raw) return '';
+  const withProtocol = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  try {
+    const url = new URL(withProtocol);
+    if (!url.hostname.includes('.')) return '';
+    return url.toString().replace(/\/$/, '');
+  } catch {
+    return '';
+  }
 };
 
 const parseExhibitor = (body, {partial = false} = {}) => {
@@ -108,11 +122,18 @@ const parseExhibitor = (body, {partial = false} = {}) => {
       else data.alternativePhone = normalized;
     }
   }
-  take('prositeUrl', 'Atives Prosite URL', normalizeProsite);
-  if (body.prositeUrl !== undefined && !data.prositeUrl && clean(body.prositeUrl)) {
-    const requiredIndex = errors.lastIndexOf('Atives Prosite URL is required.');
-    if (requiredIndex >= 0) errors.splice(requiredIndex, 1);
-    errors.push(PROSITE_FORMAT_MESSAGE);
+  if (body.prositeUrl !== undefined) {
+    const prositeUrl = normalizeProsite(body.prositeUrl);
+    if (clean(body.prositeUrl) && !prositeUrl) errors.push(PROSITE_FORMAT_MESSAGE);
+    else if (prositeUrl) data.prositeUrl = prositeUrl;
+  }
+  if (body.portfolioUrl !== undefined) {
+    const portfolioUrl = normalizePortfolio(body.portfolioUrl);
+    if (clean(body.portfolioUrl) && !portfolioUrl) errors.push(PORTFOLIO_FORMAT_MESSAGE);
+    else if (portfolioUrl && !data.prositeUrl) data.prositeUrl = portfolioUrl;
+  }
+  if (!partial && !data.prositeUrl && !errors.includes(PROSITE_FORMAT_MESSAGE) && !errors.includes(PORTFOLIO_FORMAT_MESSAGE)) {
+    errors.push('Add an Atives Prosite URL or an Instagram / portfolio URL.');
   }
 
   if (body.category !== undefined || !partial) {
@@ -531,10 +552,11 @@ export const completeExhibitorApplication = async (req, res) => {
 
     const {errors, data} = parseExhibitor({
       prositeUrl: req.body?.prositeUrl,
+      portfolioUrl: req.body?.portfolioUrl,
       category: req.body?.category,
     }, {partial: true});
-    if (!data.prositeUrl && !errors.some(message => message.includes('Prosite') || message.includes('1atives.com/pro/'))) {
-      errors.push(clean(req.body?.prositeUrl) ? PROSITE_FORMAT_MESSAGE : 'Atives Prosite URL is required.');
+    if (!data.prositeUrl && !errors.includes(PROSITE_FORMAT_MESSAGE) && !errors.includes(PORTFOLIO_FORMAT_MESSAGE)) {
+      errors.push('Add an Atives Prosite URL or an Instagram / portfolio URL.');
     }
     if (!data.category && !errors.includes('Select a category.')) {
       errors.push('Select a category.');
@@ -564,7 +586,7 @@ export const completeExhibitorApplication = async (req, res) => {
     if (duplicate && String(duplicate._id) !== String(exhibitor._id)) {
       return res.status(409).json({
         success: false,
-        message: 'This Atives Prosite URL is already registered for the exhibition.',
+        message: 'This URL is already registered for the exhibition.',
       });
     }
 
@@ -576,7 +598,7 @@ export const completeExhibitorApplication = async (req, res) => {
       if (saveError?.code === 11000) {
         return res.status(409).json({
           success: false,
-          message: 'This Atives Prosite URL is already registered for the exhibition.',
+          message: 'This URL is already registered for the exhibition.',
         });
       }
       throw saveError;
@@ -660,7 +682,7 @@ export const createExhibitor = async (req, res) => {
     if (error?.code === 11000) {
       return res.status(409).json({
         success: false,
-        message: 'This Atives Prosite URL is already registered for the exhibition.',
+        message: 'This URL is already registered for the exhibition.',
       });
     }
     console.error('createExhibitor error:', error);
@@ -716,7 +738,7 @@ export const updateExhibitor = async (req, res) => {
     if (error?.code === 11000) {
       return res.status(409).json({
         success: false,
-        message: 'This Atives Prosite URL is already registered for the exhibition.',
+        message: 'This URL is already registered for the exhibition.',
       });
     }
     console.error('updateExhibitor error:', error);

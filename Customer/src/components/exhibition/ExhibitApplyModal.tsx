@@ -2,12 +2,15 @@ import {useEffect, useState, type ReactNode} from 'react';
 import {
   ArrowRight,
   Check,
+  Crown,
   Gamepad2,
   Gem,
   Link2,
+  Lock,
   Palette,
   Scissors,
   Shirt,
+  Star,
   Store,
   User,
   Utensils,
@@ -29,6 +32,17 @@ const PENDING_PAYMENT_KEY = 'exhibitorPendingPayment';
 const PROSITE_PATTERN = /^(?:https?:\/\/)?(?:www\.)?1atives\.com\/(?:pro|biz)\/[a-z0-9][a-z0-9_-]*\/?$/i;
 const PROSITE_FORMAT_MESSAGE = 'Enter a URL like 1atives.com/pro/your-name or 1atives.com/biz/your-name.';
 
+function isPortfolioUrl(value: string) {
+  const raw = value.trim();
+  if (!raw) return false;
+  try {
+    const url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+    return url.hostname.includes('.');
+  } catch {
+    return false;
+  }
+}
+
 const CATEGORIES = [
   {label: 'Art', icon: Palette},
   {label: 'Craft', icon: Scissors},
@@ -45,11 +59,13 @@ export default function ExhibitApplyModal({
   open: boolean;
   onClose: () => void;
 }) {
-  const [step, setStep] = useState<1 | 2 | 'done'>(1);
+  const [step, setStep] = useState<1 | 2 | 'pricing' | 'done'>(1);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [alternativePhone, setAlternativePhone] = useState('');
   const [prositeUrl, setPrositeUrl] = useState('');
+  const [portfolioUrl, setPortfolioUrl] = useState('');
+  const [noProsite, setNoProsite] = useState(false);
   const [category, setCategory] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -90,12 +106,14 @@ export default function ExhibitApplyModal({
   if (!open) return null;
 
   const resetAndClose = () => {
-    const paidDetailsPending = Boolean(completionToken) && step !== 'done';
+    const paidDetailsPending = Boolean(completionToken) && step !== 'done' && step !== 'pricing';
     setStep(paidDetailsPending ? 2 : 1);
     setName('');
     setPhone('');
     setAlternativePhone('');
     setPrositeUrl('');
+    setPortfolioUrl('');
+    setNoProsite(false);
     setCategory('');
     setError('');
     setSaving(false);
@@ -213,16 +231,24 @@ export default function ExhibitApplyModal({
   };
 
   const submitDetails = async () => {
-    if (!prositeUrl.trim() || !category) {
-      setError('Add your Atives Prosite URL and select a category.');
+    if (!category) {
+      setError('Select a category.');
       return;
     }
-    if (!PROSITE_PATTERN.test(prositeUrl.trim())) {
+    if (noProsite) {
+      if (!isPortfolioUrl(portfolioUrl)) {
+        setError('Add your Instagram, website, or portfolio URL.');
+        return;
+      }
+    } else if (!prositeUrl.trim()) {
+      setError('Add your Atives Prosite URL, or tick Don’t have a Prosite.');
+      return;
+    } else if (!PROSITE_PATTERN.test(prositeUrl.trim())) {
       setError(PROSITE_FORMAT_MESSAGE);
       return;
     }
     if (!completionToken) {
-      setError('Pay ₹499 first, then add your Prosite URL and category.');
+      setError('Pay ₹499 first, then add your portfolio URL and category.');
       setStep(1);
       return;
     }
@@ -231,12 +257,13 @@ export default function ExhibitApplyModal({
     try {
       await completeExhibitorApplication({
         completionToken,
-        prositeUrl: prositeUrl.trim(),
+        prositeUrl: noProsite ? '' : prositeUrl.trim(),
+        portfolioUrl: noProsite ? portfolioUrl.trim() : '',
         category,
       });
       sessionStorage.removeItem(COMPLETION_TOKEN_KEY);
       setCompletionToken('');
-      setStep('done');
+      setStep('pricing');
     } catch (err) {
       setError(getErrorMessage(err, 'Could not save the exhibition details. Please try again.'));
     } finally {
@@ -259,7 +286,9 @@ export default function ExhibitApplyModal({
           <X size={16} />
         </button>
 
-        {step === 'done' ? (
+        {step === 'pricing' ? (
+          <StallPricings onDone={() => setStep('done')} />
+        ) : step === 'done' ? (
           <div className="pt-6 text-center">
             <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-emerald-100 text-emerald-600">
               <Check size={32} strokeWidth={3} />
@@ -330,7 +359,7 @@ export default function ExhibitApplyModal({
                 <p className="text-[13px] font-medium text-slate-500">
                   {step === 1
                     ? 'Let’s start your stall application.'
-                    : 'Payment received. Add your portfolio and select your category.'}
+                    : 'Add your portfolio and select your category.'}
                 </p>
               </div>
             </div>
@@ -372,33 +401,54 @@ export default function ExhibitApplyModal({
                 <div>
                   <div className="mb-1 flex items-center justify-between gap-2">
                     <span className="text-[13px] font-extrabold text-[#2e1065]">
-                      Atives Prosite URL <span className="text-fuchsia-600">*</span>
+                      Atives Prosite URL {!noProsite ? <span className="text-fuchsia-600">*</span> : null}
                     </span>
                     <a
                       href="https://1atives.com/join"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="shrink-0 rounded-full bg-violet-100 px-2.5 py-1 text-[11px] font-extrabold text-[#6d28d9]"
+                      className="shrink-0 text-[12px] font-extrabold text-[#6d28d9] underline"
                     >
-                      Don’t have yet? Build Now
+                      Don’t have? Get Now →
                     </a>
                   </div>
-                  <label className="flex h-[46px] items-center gap-2 rounded-2xl border border-violet-200 bg-white px-3">
+                  <label className={`flex h-[46px] items-center gap-2 rounded-2xl border px-3 ${noProsite ? 'border-violet-100 bg-violet-50' : 'border-violet-200 bg-white'}`}>
                     <Link2 size={16} className="text-violet-400" />
                     <input
                       value={prositeUrl}
+                      disabled={noProsite}
                       onChange={e => setPrositeUrl(e.target.value)}
-                      placeholder="https://1atives.com/pro/"
-                      className="w-full bg-transparent text-[13px] outline-none"
+                      placeholder="https://1atives.com/pro/yourname"
+                      className="w-full bg-transparent text-[13px] outline-none disabled:text-slate-400"
                     />
+                    {noProsite ? <Lock size={15} className="text-slate-400" /> : null}
                   </label>
-                  <p className="mt-1 text-[11px] font-semibold text-slate-500">
-                    Use 1atives.com/pro/... or 1atives.com/biz/...
-                  </p>
                 </div>
-                <p className="rounded-2xl bg-violet-100/80 px-3 py-2 text-[12px] font-semibold text-[#4c1d95]">
-                  Your Verified Prosite (unified portfolio) will be reviewed by the team to make a selection decision for stall booking and allotment.
-                </p>
+                <label className="flex items-center gap-2 text-[14px] font-extrabold text-[#2e1065]">
+                  <input
+                    type="checkbox"
+                    checked={noProsite}
+                    onChange={e => setNoProsite(e.target.checked)}
+                    className="h-4 w-4 accent-[#6d28d9]"
+                  />
+                  Don’t have a Prosite?
+                </label>
+                {noProsite ? (
+                  <div>
+                    <p className="mb-1 text-[13px] font-extrabold text-[#2e1065]">
+                      Other URL (Instagram / Website / Portfolio URL) <span className="text-fuchsia-600">*</span>
+                    </p>
+                    <label className="flex h-[46px] items-center gap-2 rounded-2xl border border-[#6d28d9] bg-white px-3">
+                      <Link2 size={16} className="text-violet-400" />
+                      <input
+                        value={portfolioUrl}
+                        onChange={e => setPortfolioUrl(e.target.value)}
+                        placeholder="https://instagram.com/yourname"
+                        className="w-full bg-transparent text-[13px] outline-none"
+                      />
+                    </label>
+                  </div>
+                ) : null}
                 <div>
                   <p className="mb-2 text-[13px] font-extrabold text-[#2e1065]">
                     Select Category <span className="text-fuchsia-600">*</span>
@@ -412,10 +462,10 @@ export default function ExhibitApplyModal({
                           key={item.label}
                           type="button"
                           onClick={() => setCategory(item.label)}
-                          className={`flex items-center justify-center gap-1.5 rounded-2xl border px-2 py-3 text-[12px] font-extrabold ${
+                          className={`flex items-center justify-center gap-1.5 rounded-2xl px-2 py-3 text-[12px] font-extrabold ${
                             active
-                              ? 'border-[#6d28d9] bg-violet-100 text-[#4c1d95]'
-                              : 'border-violet-100 bg-white text-[#4c1d95]'
+                              ? 'bg-[#6d28d9] text-white'
+                              : 'bg-violet-100 text-[#4c1d95]'
                           }`}
                         >
                           <Icon size={15} />
@@ -450,6 +500,85 @@ export default function ExhibitApplyModal({
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+function StallPricings({onDone}: {onDone: () => void}) {
+  const rows = [
+    {
+      price: '₹6,499',
+      text: 'If you’re not a Premium Member of Art House and Don’t have an Atives Prosite URL.',
+      recommended: false,
+    },
+    {
+      price: '₹4,999',
+      text: 'If you’re not a Premium Member of Art House but have an Atives Prosite URL.',
+      recommended: false,
+    },
+    {
+      price: '₹3,999',
+      text: 'If you’re a Premium Member of Art House and have a Prosite URL.',
+      recommended: true,
+    },
+  ];
+
+  return (
+    <div className="pt-2">
+      <div className="flex items-center justify-center gap-2">
+        <Store className="text-[#6d28d9]" size={28} />
+        <h2 className="text-[26px] font-black text-[#3b0764]">Stall Pricings</h2>
+      </div>
+      <div className="mt-4 space-y-3">
+        {rows.map(row => (
+          <div
+            key={row.price}
+            className={`rounded-[20px] border bg-white p-3 ${row.recommended ? 'border-[#6d28d9]' : 'border-violet-100'}`}
+          >
+            <div className="flex gap-3">
+              <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-violet-100 text-[#6d28d9]">
+                <Store size={26} />
+              </span>
+              <div className="min-w-0 flex-1 border-l border-violet-100 pl-3">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <p className="text-[22px] font-black text-[#3b0764]">{row.price}</p>
+                  <span className="rounded-full bg-[#6d28d9] px-2 py-0.5 text-[10px] font-black text-white">2 Days</span>
+                  <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-black text-[#6d28d9]">Stall</span>
+                  {row.recommended ? (
+                    <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-[#e11d8a] px-2 py-0.5 text-[10px] font-black text-white">
+                      <Star size={10} fill="currentColor" />
+                      Recommended
+                    </span>
+                  ) : null}
+                </div>
+                <p className="mt-1 text-[12px] font-semibold leading-snug text-[#4c1d95]">{row.text}</p>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="mt-4 space-y-3">
+        <div className="flex gap-2">
+          <Crown className="mt-0.5 shrink-0 text-[#6d28d9]" size={18} />
+          <p className="text-[12px] font-semibold leading-snug text-slate-500">
+            <span className="font-extrabold text-[#4c1d95]">Premium Membership of Art House:</span> Exclusive benefits, priority access and special member perks.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Link2 className="mt-0.5 shrink-0 text-[#6d28d9]" size={18} />
+          <p className="text-[12px] font-semibold leading-snug text-slate-500">
+            <span className="font-extrabold text-[#4c1d95]">Atives Prosite URL:</span> A unified portfolio for creatives to showcase your work, products and services in one place.
+          </p>
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={onDone}
+        className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#6d28d9] to-[#4c1d95] py-3.5 text-[16px] font-extrabold text-white"
+      >
+        Okay, Got it
+        <ArrowRight size={18} />
+      </button>
     </div>
   );
 }
