@@ -5404,9 +5404,10 @@ export const handleBulkCreateSubscriptions = async (payload: {
 
 export type CreateAnnouncementPayload = {
   templateName: string;
-  audienceType: "all" | "selected" | "exhibition";
+  audienceType: "all" | "selected" | "exhibition" | "leads";
   selectedCustomerIds?: string[];
   selectedExhibitionPassIds?: string[];
+  selectedLeadIds?: string[];
   whatsappTemplateName: string;
   languageCode?: string;
   templateParams?: string[];
@@ -5443,6 +5444,24 @@ export const handleGetExhibitionLeads = async (
     "/api/announcement/exhibition-leads",
     { signal },
   );
+  return response.data;
+};
+
+export type AnnouncementLead = {
+  _id: string;
+  name: string;
+  phone: string;
+  status?: string;
+  source?: string;
+  createdAt?: string;
+};
+
+export const handleGetAnnouncementLeads = async (
+  signal?: AbortSignal,
+): Promise<{ success: boolean; leads: AnnouncementLead[] }> => {
+  const response = await axiosInstance.get("/api/announcement/leads", {
+    signal,
+  });
   return response.data;
 };
 

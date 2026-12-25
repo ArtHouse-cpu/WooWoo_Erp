@@ -24,7 +24,7 @@ import { handleGetAnnouncements } from "@/services/apiClient";
 import SendAnnouncementModal from "./components/SendAnnouncementModal";
 
 type AnnouncementStatus = "completed" | "pending" | "failed" | "sending";
-type AnnouncementType = "Selected" | "All" | "Exhibition";
+type AnnouncementType = "Selected" | "All" | "Exhibition" | "Leads";
 
 type AnnouncementRow = {
   id: string;
@@ -51,6 +51,7 @@ function mapAudienceType(value: unknown): AnnouncementType {
   const type = String(value ?? "").toLowerCase();
   if (type === "selected") return "Selected";
   if (type === "exhibition") return "Exhibition";
+  if (type === "leads") return "Leads";
   return "All";
 }
 
@@ -134,6 +135,7 @@ function TypePill({ type }: { type: AnnouncementType }) {
     All: "bg-green-50 text-green-700 ring-green-100",
     Selected: "bg-indigo-50 text-indigo-700 ring-indigo-100",
     Exhibition: "bg-amber-50 text-amber-700 ring-amber-100",
+    Leads: "bg-sky-50 text-sky-700 ring-sky-100",
   };
   return (
     <span

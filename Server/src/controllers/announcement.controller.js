@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import Announcement from '../models/announcement.model.js';
 import Customer from '../models/customer.model.js';
 import ExhibitionPass from '../models/exhibition.model.js';
+import Lead from '../models/lead.model.js';
 import { enqueueAnnouncementRecipient } from '../queue/announcement.queue.js';
 import {
   announcementRequiresImageHeader,
@@ -16,6 +17,7 @@ export const createAnnouncement = async (req, res) => {
       audienceType = 'All',
       selectedCustomerIds = [],
       selectedExhibitionPassIds = [],
+      selectedLeadIds = [],
       whatsappTemplateName,
       languageCode = 'en',
       templateParams = [],
@@ -72,7 +74,7 @@ export const createAnnouncement = async (req, res) => {
     }
 
     const requestedAudience = String(audienceType).toLowerCase();
-    const normalizedAudience = ['selected', 'exhibition'].includes(requestedAudience)
+    const normalizedAudience = ['selected', 'exhibition', 'leads'].includes(requestedAudience)
       ? requestedAudience
       : 'all';
 
@@ -83,8 +85,38 @@ export const createAnnouncement = async (req, res) => {
           )
         : [];
 
+    const leadIds =
+      normalizedAudience === 'leads' && Array.isArray(selectedLeadIds)
+        ? [...new Set(selectedLeadIds.map(String))].filter((id) =>
+            mongoose.Types.ObjectId.isValid(id),
+          )
+        : [];
+
     let recipients = [];
-    if (normalizedAudience === 'exhibition') {
+    if (normalizedAudience === 'leads') {
+      if (!leadIds.length) {
+        return res.status(400).json({
+          success: false,
+          message: 'Select at least one lead',
+        });
+      }
+      const leads = await Lead.find({ _id: { $in: leadIds } })
+        .select('_id name phone')
+        .lean();
+
+      const byPhone = new Map();
+      for (const lead of leads) {
+        const phone = String(lead.phone || '').trim();
+        if (phone && !byPhone.has(phone)) {
+          byPhone.set(phone, {
+            customerId: String(lead._id),
+            name: lead.name,
+            phone,
+          });
+        }
+      }
+      recipients = [...byPhone.values()];
+    } else if (normalizedAudience === 'exhibition') {
       if (!exhibitionPassIds.length) {
         return res.status(400).json({
           success: false,
@@ -135,7 +167,9 @@ export const createAnnouncement = async (req, res) => {
         message:
           normalizedAudience === 'exhibition'
             ? 'No active exhibition leads with phone number found!'
-            : 'No customers with phone number  found!',
+            : normalizedAudience === 'leads'
+              ? 'No leads with phone number found!'
+              : 'No customers with phone number  found!',
       });
     }
 
@@ -145,6 +179,7 @@ export const createAnnouncement = async (req, res) => {
       selectedCustomerIds:
         normalizedAudience === 'selected' ? selectedCustomerIds : [],
       selectedExhibitionPassIds: exhibitionPassIds,
+      selectedLeadIds: leadIds,
       whatsappMetaTemplateName: metaTemplate,
       languageCode: lang,
       templateParams,
@@ -204,6 +239,22 @@ export const listExhibitionLeads = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: error.message || 'Failed to load exhibition leads',
+    });
+  }
+};
+
+/** CRM leads as an announcement audience. */
+export const listAnnouncementLeads = async (req, res) => {
+  try {
+    const leads = await Lead.find({ phone: { $regex: /^\d{10}$/ } })
+      .select('_id name phone status source createdAt')
+      .sort({ createdAt: -1 })
+      .lean();
+    return res.status(200).json({ success: true, leads });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to load leads',
     });
   }
 };

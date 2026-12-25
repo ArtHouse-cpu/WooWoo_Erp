@@ -6,6 +6,7 @@ import {
   createAnnouncement,
   listAnnouncements,
   listExhibitionLeads,
+  listAnnouncementLeads,
 } from '../controllers/announcement.controller.js';
 
 const router = express.Router();
@@ -18,6 +19,11 @@ router.get(
   '/exhibition-leads',
   requirePermission(PERMISSIONS.ANNOUNCEMENT_CREATE),
   listExhibitionLeads,
+);
+router.get(
+  '/leads',
+  requirePermission(PERMISSIONS.ANNOUNCEMENT_CREATE),
+  listAnnouncementLeads,
 );
 
 export default router;

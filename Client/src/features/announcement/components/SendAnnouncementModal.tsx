@@ -7,7 +7,9 @@ import {
   handleCreateAnnouncement,
   handleGetAllCustomers,
   handleGetCustomers,
+  handleGetAnnouncementLeads,
   handleGetExhibitionLeads,
+  type AnnouncementLead,
   type CreateAnnouncementPayload,
   type ExhibitionLead,
 } from "@/services/apiClient";
@@ -25,6 +27,7 @@ const AUDIENCE_OPTIONS: { value: AudienceType; label: string }[] = [
   { value: "all", label: "All customers" },
   { value: "selected", label: "Selected customers" },
   { value: "exhibition", label: "Exhibition leads" },
+  { value: "leads", label: "Leads" },
 ];
 
 type Props = {
@@ -53,6 +56,13 @@ export default function SendAnnouncementModal({
   const [leadsError, setLeadsError] = useState("");
   const [leadSearch, setLeadSearch] = useState("");
   const [selectedLeadIds, setSelectedLeadIds] = useState<string[]>([]);
+
+  const [crmLeads, setCrmLeads] = useState<AnnouncementLead[]>([]);
+  const [crmLeadsLoaded, setCrmLeadsLoaded] = useState(false);
+  const [loadingCrmLeads, setLoadingCrmLeads] = useState(false);
+  const [crmLeadsError, setCrmLeadsError] = useState("");
+  const [crmLeadSearch, setCrmLeadSearch] = useState("");
+  const [selectedCrmLeadIds, setSelectedCrmLeadIds] = useState<string[]>([]);
 
   const [customerSearch, setCustomerSearch] = useState("");
   const debouncedSearch = useDebounce(customerSearch.trim(), 300);
@@ -122,6 +132,30 @@ export default function SendAnnouncementModal({
     return () => controller.abort();
   }, [open, audienceType, leadsLoaded]);
 
+  useEffect(() => {
+    if (!open || audienceType !== "leads" || crmLeadsLoaded) return;
+    const controller = new AbortController();
+    const load = async () => {
+      try {
+        setLoadingCrmLeads(true);
+        setCrmLeadsError("");
+        const res = await handleGetAnnouncementLeads(controller.signal);
+        const list = Array.isArray(res?.leads) ? res.leads : [];
+        setCrmLeads(list);
+        setSelectedCrmLeadIds(list.map((lead) => lead._id));
+        setCrmLeadsLoaded(true);
+      } catch {
+        if (!controller.signal.aborted) {
+          setCrmLeadsError("Could not load leads.");
+        }
+      } finally {
+        if (!controller.signal.aborted) setLoadingCrmLeads(false);
+      }
+    };
+    void load();
+    return () => controller.abort();
+  }, [open, audienceType, crmLeadsLoaded]);
+
   const filteredLeads = useMemo(() => {
     const query = leadSearch.trim().toLowerCase();
     if (!query) return leads;
@@ -137,6 +171,33 @@ export default function SendAnnouncementModal({
     () => new Set(selectedLeadIds),
     [selectedLeadIds],
   );
+
+  const filteredCrmLeads = useMemo(() => {
+    const query = crmLeadSearch.trim().toLowerCase();
+    if (!query) return crmLeads;
+    const digits = query.replace(/\D/g, "");
+    return crmLeads.filter(
+      (lead) =>
+        lead.name?.toLowerCase().includes(query) ||
+        (digits && lead.phone?.includes(digits)),
+    );
+  }, [crmLeads, crmLeadSearch]);
+
+  const selectedCrmLeadSet = useMemo(
+    () => new Set(selectedCrmLeadIds),
+    [selectedCrmLeadIds],
+  );
+
+  const toggleCrmLead = (id: string) => {
+    setSelectedCrmLeadIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  };
+
+  const selectAllCrmLeads = () => {
+    const ids = filteredCrmLeads.map((lead) => lead._id);
+    setSelectedCrmLeadIds((prev) => [...new Set([...prev, ...ids])]);
+  };
 
   const toggleLead = (id: string) => {
     setSelectedLeadIds((prev) =>
@@ -216,6 +277,11 @@ export default function SendAnnouncementModal({
     setLeadsError("");
     setLeadSearch("");
     setSelectedLeadIds([]);
+    setCrmLeads([]);
+    setCrmLeadsLoaded(false);
+    setCrmLeadsError("");
+    setCrmLeadSearch("");
+    setSelectedCrmLeadIds([]);
   };
 
   const handleClose = () => {
@@ -270,6 +336,15 @@ export default function SendAnnouncementModal({
       return;
     }
 
+    if (audienceType === "leads" && selectedCrmLeadIds.length === 0) {
+      Swal.fire(
+        "No recipients",
+        "Select at least one lead.",
+        "warning",
+      );
+      return;
+    }
+
     const templateParams = templateParamsRaw
       .split(",")
       .map((s) => s.trim())
@@ -282,6 +357,7 @@ export default function SendAnnouncementModal({
         audienceType === "selected" ? selectedIds : [],
       selectedExhibitionPassIds:
         audienceType === "exhibition" ? selectedLeadIds : [],
+      selectedLeadIds: audienceType === "leads" ? selectedCrmLeadIds : [],
       whatsappTemplateName: metaName,
       languageCode: languageCode.trim() || "en",
       templateParams,
@@ -327,7 +403,7 @@ export default function SendAnnouncementModal({
               Send Announcement
             </h2>
             <p className="text-xs text-slate-500">
-              Queue WhatsApp template to customers or exhibition leads.
+              Queue WhatsApp template to customers, exhibition leads, or leads.
             </p>
           </div>
           <button
@@ -434,7 +510,104 @@ export default function SendAnnouncementModal({
             </div>
           </div>
 
-          {audienceType === "exhibition" ? (
+          {audienceType === "leads" ? (
+            <div className="rounded-xl border border-slate-200 p-3">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-semibold text-slate-800">
+                  Leads{" "}
+                  <span className="font-normal text-slate-500">
+                    ({selectedCrmLeadIds.length} of {crmLeads.length} selected)
+                  </span>
+                </p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={selectAllCrmLeads}
+                    disabled={!crmLeadsLoaded || filteredCrmLeads.length === 0}
+                    className="text-xs font-semibold text-indigo-600 hover:underline disabled:opacity-50"
+                  >
+                    {crmLeadSearch.trim() ? "Select all matching" : "Select all"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCrmLeadIds([])}
+                    disabled={selectedCrmLeadIds.length === 0}
+                    className="text-xs font-semibold text-slate-500 hover:underline disabled:opacity-50"
+                  >
+                    Clear
+                  </button>
+                </div>
+              </div>
+              <p className="mb-2 text-[11px] text-slate-400">
+                All leads are selected by default. Uncheck anyone you do not want
+                to message.
+              </p>
+
+              <div className="relative mb-3">
+                <Search
+                  size={14}
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                />
+                <input
+                  value={crmLeadSearch}
+                  onChange={(e) => setCrmLeadSearch(e.target.value)}
+                  placeholder="Search leads by name or mobile..."
+                  className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-blue-400"
+                />
+              </div>
+
+              <div className="max-h-72 overflow-y-auto rounded-lg border border-slate-100">
+                {loadingCrmLeads || (!crmLeadsLoaded && !crmLeadsError) ? (
+                  <p className="p-3 text-sm text-slate-500">Loading leads...</p>
+                ) : crmLeadsError ? (
+                  <div className="flex items-center justify-between gap-2 p-3 text-sm text-rose-600">
+                    <span>{crmLeadsError}</span>
+                    <button
+                      type="button"
+                      onClick={() => setCrmLeadsLoaded(false)}
+                      className="text-xs font-semibold text-blue-600 hover:underline"
+                    >
+                      Retry
+                    </button>
+                  </div>
+                ) : filteredCrmLeads.length === 0 ? (
+                  <p className="p-3 text-sm text-slate-500">
+                    {crmLeads.length
+                      ? "No leads match your search."
+                      : "No leads with a mobile number yet."}
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-slate-100">
+                    {filteredCrmLeads.map((lead) => (
+                      <li key={lead._id}>
+                        <label className="flex cursor-pointer items-center gap-3 px-3 py-2.5 hover:bg-slate-50">
+                          <input
+                            type="checkbox"
+                            checked={selectedCrmLeadSet.has(lead._id)}
+                            onChange={() => toggleCrmLead(lead._id)}
+                            className="h-4 w-4 rounded border-slate-300"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-medium text-slate-900">
+                              {lead.name || "Unnamed"}
+                            </p>
+                            <p className="truncate text-xs text-slate-500">
+                              +91 {lead.phone}
+                            </p>
+                          </div>
+                          {lead.status ? (
+                            <span className="shrink-0 rounded-full bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-600 ring-1 ring-slate-200">
+                              {lead.status}
+                            </span>
+                          ) : null}
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          ) : audienceType === "exhibition" ? (
             <div className="rounded-xl border border-slate-200 p-3">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm font-semibold text-slate-800">

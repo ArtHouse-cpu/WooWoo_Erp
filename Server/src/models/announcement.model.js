@@ -3,12 +3,13 @@ const announcementSchema = new mongoose.Schema({
     templateName:{type:String,required:true,trim:true},
     audienceType:{
         type:String,
-        enum:["all","selected","exhibition"],
+        enum:["all","selected","exhibition","leads"],
         required:true,
     },
   
     selectedCustomerIds:[{type:mongoose.Schema.Types.ObjectId,ref:"Customer"}],
     selectedExhibitionPassIds:[{type:mongoose.Schema.Types.ObjectId,ref:"ExhibitionPass"}],
+    selectedLeadIds:[{type:mongoose.Schema.Types.ObjectId,ref:"Lead"}],
     whatsappMetaTemplateName:{type:String,required:true,trim:true},
     languageCode:{type:String},
     templateParams:{type:[String],default:[]},

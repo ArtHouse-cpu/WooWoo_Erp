@@ -548,7 +548,7 @@ export default function ExhibitPage() {
               <div className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#e11d48] px-2.5 py-1.5 text-white">
                 <Store size={14} strokeWidth={2.2} />
                 <p className="text-[11px] font-extrabold leading-none">
-                  Only <span className="text-[#facc15]">5 Stalls Left</span>
+                  Only <span className="text-[#facc15]">2 Stalls Left</span>
                 </p>
               </div>
             </div>
