@@ -125,7 +125,6 @@ export default function App() {
 
                 <Route path="/refer-and-earn" element={<ReferAndEarnPage />} />
                 <Route path="/supplies" element={<SuppliesMarketplacePage />} />
-                <Route path="/services/activities" element={<ActivitiesPage />} />
               </Route>
             </Route>
 

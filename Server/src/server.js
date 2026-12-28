@@ -58,6 +58,8 @@ import {checkRedisConnection} from './config/redisConnection.js';
 import segmentRoutes from './routes/segment.routes.js';
 import erpActivityRoutes from './routes/erpActivity.route.js';
 import {activityLogger, requestContext} from './middlewares/activityLogger.middleware.js';
+import driveRoutes from './routes/drive.route.js';
+import {reconcileCapturedCheckouts} from './controllers/exhibitor.controller.js';
 
 // import activityRoutes from './routes/activity.route.js';
 
@@ -213,6 +215,10 @@ app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 app.use('/api/exhibition',exhibitionRoutes);
 app.use('/api/exhibitor', exhibitorRoutes);
 
+//Drive module
+app.use('/api/drive',driveRoutes);
+
+
 app.get("/", (req, res) => {
   res.send("🚀 Server is live and running...");
 });
@@ -224,6 +230,11 @@ app.use(customerErrorHandler);
 app.listen(PORT, async () => {
   console.log(`Server is running on port ${PORT}`);
   await checkRedisConnection();
+  void connectDB()
+    .then(() => reconcileCapturedCheckouts())
+    .catch(error => {
+      console.error('exhibitor payment reconcile error:', error?.message || error);
+    });
 });
 
 // Export the Express application for Vercel.

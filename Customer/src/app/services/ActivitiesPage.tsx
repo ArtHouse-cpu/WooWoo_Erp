@@ -14,6 +14,7 @@ import {
   getActivityWhatsAppUrl,
 } from '../../data/activitiesData';
 import {recordPortalEnquiry} from '../../services/enquiry.service';
+import {useAuthStore} from '../../store/authStore';
 
 function ActivityCatalogueCard({activity}: {activity: ActivityItem}) {
   const [activeImgIdx, setActiveImgIdx] = useState(0);
@@ -118,6 +119,7 @@ function ActivityCatalogueCard({activity}: {activity: ActivityItem}) {
 
 export default function ActivitiesPage() {
   const navigate = useNavigate();
+  const isAuthenticated = useAuthStore(s => s.isAuthenticated);
   const [search, setSearch] = useState('');
   const [columns, setColumns] = useState<2 | 3>(3);
 
@@ -143,7 +145,7 @@ export default function ActivitiesPage() {
                   if (window.history.length > 1) {
                     navigate(-1);
                   } else {
-                    navigate('/home');
+                    navigate(isAuthenticated ? '/home' : '/services/activities');
                   }
                 }}
                 className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer"

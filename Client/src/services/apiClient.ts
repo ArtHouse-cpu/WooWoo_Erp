@@ -5898,3 +5898,95 @@ export const handleGetActivityModules = async (signal?: AbortSignal) => {
   const response = await axiosInstance.get("/api/activities/modules", { signal });
   return response.data as { success: boolean; modules: string[] };
 };
+
+export type DriveFileKind = "image" | "video" | "sheet" | "doc" | "link";
+
+export type DriveFileRecord = {
+  _id: string;
+  name: string;
+  originalName: string;
+  key: string;
+  mimeType: string;
+  size: number;
+  kind: DriveFileKind;
+  segment: string;
+  tags?: string[];
+  status: "pending" | "ready";
+  uploadedBy?: { userId?: string | null; name?: string | null };
+  viewUrl?: string;
+  createdAt?: string;
+  updatedAt?: string;
+};
+
+export type DriveUploadUrlPayload = {
+  fileName: string;
+  mimeType: string;
+  size: number;
+  segment: string;
+  tags?: string[];
+  title?: string;
+};
+
+export const handleListDriveFiles = async (signal?: AbortSignal) => {
+  const response = await axiosInstance.get("/api/drive", { signal });
+  return response.data as { success: boolean; files: DriveFileRecord[] };
+};
+
+export const handleGetDriveFile = async (id: string) => {
+  const response = await axiosInstance.get(`/api/drive/${id}`);
+  return response.data as {
+    success: boolean;
+    message?: string;
+    data: DriveFileRecord;
+  };
+};
+
+export const handleCreateDriveUploadUrl = async (payload: DriveUploadUrlPayload) => {
+  const response = await axiosInstance.post("/api/drive/upload-url", payload);
+  return response.data as {
+    success: boolean;
+    fileId: string;
+    key: string;
+    uploadUrl: string;
+    headers: { "Content-Type": string };
+    message?: string;
+  };
+};
+
+export const handleCompleteDriveUpload = async (id: string) => {
+  const response = await axiosInstance.post(`/api/drive/${id}/complete`);
+  return response.data as {
+    success: boolean;
+    file: DriveFileRecord;
+    message?: string;
+  };
+};
+
+export const handleDeleteDriveFile = async (id: string) => {
+  const response = await axiosInstance.delete(`/api/drive/${id}`);
+  return response.data as { success: boolean; message?: string };
+};
+
+/** PUT the file bytes straight to S3. Do not send this through axiosInstance. */
+export const uploadFileToS3 = async (
+  uploadUrl: string,
+  file: File,
+  contentType: string,
+) => {
+  let response: Response;
+  try {
+    response = await fetch(uploadUrl, {
+      method: "PUT",
+      headers: { "Content-Type": contentType },
+      body: file,
+      credentials: "omit",
+    });
+  } catch {
+    throw new Error(
+      "Could not reach S3 from this site. Check the bucket CORS origins.",
+    );
+  }
+  if (!response.ok) {
+    throw new Error(`S3 upload failed (${response.status})`);
+  }
+};

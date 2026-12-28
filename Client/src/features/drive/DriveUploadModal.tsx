@@ -18,6 +18,30 @@ export type DriveUploadItem = {
   size: number;
   kind: "image" | "video" | "sheet" | "doc" | "link";
   previewUrl?: string;
+  file?: File;
+  mimeType?: string;
+};
+
+const MIME_BY_EXT: Record<string, string> = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  mp4: "video/mp4",
+  mov: "video/quicktime",
+  pdf: "application/pdf",
+  doc: "application/msword",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xls: "application/vnd.ms-excel",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  ppt: "application/vnd.ms-powerpoint",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+};
+
+const resolveDriveMimeType = (file: File) => {
+  if (file.type) return file.type;
+  const ext = file.name.split(".").pop()?.toLowerCase() || "";
+  return MIME_BY_EXT[ext] || "";
 };
 
 type Tab = "media" | "document" | "url";
@@ -69,9 +93,10 @@ export default function DriveUploadModal({
   folders: string[];
   uploaderName: string;
   onClose: () => void;
-  onUpload: (items: DriveUploadItem[], segment: string, tags: string[]) => void;
+  onUpload: (items: DriveUploadItem[], segment: string, tags: string[]) => Promise<void> | void;
 }) {
   const [tab, setTab] = useState<Tab>("media");
+  const [uploading, setUploading] = useState(false);
   const [files, setFiles] = useState<LocalFile[]>([]);
   const [dragging, setDragging] = useState(false);
   const [title, setTitle] = useState("");
@@ -165,7 +190,8 @@ export default function DriveUploadModal({
     }
   };
 
-  const submit = () => {
+  const submit = async () => {
+    if (uploading) return;
     if (!title.trim()) {
       setError("Enter a title.");
       return;
@@ -175,28 +201,42 @@ export default function DriveUploadModal({
       return;
     }
     if (tab === "url") {
-      if (!preview) {
-        setError("Fetch a preview before uploading the link.");
-        return;
-      }
-      onUpload([{ name: title.trim(), size: 0, kind: "link" }], segment, tags);
+      setError("Link uploads are not available on the Drive API yet. Upload a file instead.");
       return;
     }
     if (files.length === 0) {
       setError(tab === "media" ? "Choose at least one image or video." : "Choose at least one document.");
       return;
     }
-    handedOff.current = true;
-    onUpload(
-      files.map((item) => ({
-        name: files.length === 1 ? title.trim() : `${title.trim()} – ${item.file.name}`,
-        size: item.file.size,
-        kind: fileKind(item.file, tab),
-        previewUrl: item.previewUrl,
-      })),
-      segment,
-      tags,
-    );
+    const missingType = files.find((item) => !resolveDriveMimeType(item.file));
+    if (missingType) {
+      setError(`Could not detect the file type for ${missingType.file.name}.`);
+      return;
+    }
+    try {
+      setUploading(true);
+      setError("");
+      handedOff.current = true;
+      await onUpload(
+        files.map((item) => ({
+          name: files.length === 1 ? title.trim() : `${title.trim()} – ${item.file.name}`,
+          size: item.file.size,
+          kind: fileKind(item.file, tab),
+          previewUrl: item.previewUrl,
+          file: item.file,
+          mimeType: resolveDriveMimeType(item.file),
+        })),
+        segment,
+        tags,
+      );
+    } catch (uploadError) {
+      handedOff.current = false;
+      const message =
+        uploadError instanceof Error ? uploadError.message : "Could not upload the file.";
+      setError(message);
+    } finally {
+      setUploading(false);
+    }
   };
 
   const accept = tab === "media" ? "image/jpeg,image/png,image/webp,video/mp4,video/quicktime" : ".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx";
@@ -498,16 +538,22 @@ export default function DriveUploadModal({
             Uploading as <span className="font-bold text-slate-800">{uploaderName}</span>
           </p>
           <div className="flex gap-2">
-            <button type="button" onClick={onClose} className="h-10 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={uploading}
+              className="h-10 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 disabled:opacity-50"
+            >
               Cancel
             </button>
             <button
               type="button"
-              onClick={submit}
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-violet-600 px-4 text-sm font-bold text-white"
+              onClick={() => void submit()}
+              disabled={uploading}
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-violet-600 px-4 text-sm font-bold text-white disabled:opacity-50"
             >
               <CloudUpload size={16} />
-              Upload
+              {uploading ? "Uploading..." : "Upload"}
             </button>
           </div>
         </div>

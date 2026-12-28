@@ -1,5 +1,15 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import Swal from "sweetalert2";
 import { useAppSelector } from "@/store/hooks";
+import {
+  handleCompleteDriveUpload,
+  handleCreateDriveUploadUrl,
+  handleDeleteDriveFile,
+  handleGetDriveFile,
+  handleListDriveFiles,
+  uploadFileToS3,
+  type DriveFileRecord,
+} from "@/services/apiClient";
 import DriveUploadModal, { type DriveUploadItem } from "./DriveUploadModal";
 import {
   Database,
@@ -39,37 +49,24 @@ const SEGMENTS = [
   { name: "Invoices", color: "#22d3ee" },
 ] as const;
 
-const STORAGE_LIMIT = 5 * 1024 * 1024 * 1024;
+const STORAGE_LIMIT = 100 * 1024 * 1024 * 1024;
 
-const SEED_FILES: DriveFile[] = [
-  {
-    id: "f1",
-    name: "Studio daylight",
-    segment: "Spaces",
-    size: 3_200_000,
-    kind: "image",
-    owner: "Studio",
-    addedAt: "2026-11-13T15:30:00",
-  },
-  {
-    id: "f2",
-    name: "1st floor plan",
-    segment: "General",
-    size: 1_840_000,
-    kind: "doc",
-    owner: "Studio",
-    addedAt: "2026-11-12T10:00:00",
-  },
-  {
-    id: "f3",
-    name: "Booking checklist",
-    segment: "Invoices",
-    size: 86_000,
-    kind: "sheet",
-    owner: "Studio",
-    addedAt: "2026-11-14T09:10:00",
-  },
-];
+const mapDriveFile = (file: DriveFileRecord): DriveFile => ({
+  id: file._id,
+  name: file.name,
+  segment: file.segment,
+  size: file.size,
+  kind: file.kind,
+  tags: file.tags,
+  owner: file.uploadedBy?.name || "You",
+  previewUrl: file.viewUrl,
+  addedAt: file.createdAt || file.updatedAt || "",
+});
+
+const apiErrorMessage = (error: unknown, fallback: string) => {
+  const err = error as { response?: { data?: { message?: string } }; message?: string };
+  return err.response?.data?.message || err.message || fallback;
+};
 
 type KindFilter = "all" | "image" | "video" | "doc" | "link";
 type SortKey = "modified" | "name" | "size";
@@ -96,7 +93,7 @@ const segmentColor = (name: string) =>
   SEGMENTS.find((item) => item.name.toLowerCase() === name.toLowerCase())?.color || "#94a3b8";
 
 export default function DriveScreen() {
-  const [files, setFiles] = useState<DriveFile[]>(SEED_FILES);
+  const [files, setFiles] = useState<DriveFile[]>([]);
   const [extraSegments, setExtraSegments] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [segment, setSegment] = useState("all");
@@ -104,7 +101,30 @@ export default function DriveScreen() {
   const [view, setView] = useState<"grid" | "list">("grid");
   const [sort, setSort] = useState<SortKey>("modified");
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const staffName = useAppSelector((state) => state.user.m_staff_name) || "You";
+
+  const loadFiles = async (signal?: AbortSignal) => {
+    try {
+      setLoading(true);
+      setLoadError("");
+      const res = await handleListDriveFiles(signal);
+      setFiles(Array.isArray(res?.files) ? res.files.map(mapDriveFile) : []);
+    } catch (error) {
+      if (signal?.aborted) return;
+      setLoadError(apiErrorMessage(error, "Could not load Drive files."));
+      setFiles([]);
+    } finally {
+      if (!signal?.aborted) setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadFiles(controller.signal);
+    return () => controller.abort();
+  }, []);
 
   const segmentNames = useMemo(() => {
     const names = new Set<string>(SEGMENTS.map((item) => item.name));
@@ -126,7 +146,7 @@ export default function DriveScreen() {
     return {
       image: bucket((file) => file.kind === "image"),
       video: bucket((file) => file.kind === "video"),
-      doc: bucket(isDocument),
+      doc: bucket((file) => isDocument(file.kind)),
       link: bucket((file) => file.kind === "link"),
     };
   }, [files]);
@@ -169,31 +189,75 @@ export default function DriveScreen() {
     setSegment(trimmed);
   };
 
-  const saveUpload = (items: DriveUploadItem[], nextSegment: string, tags: string[]) => {
-    const stamp = new Date().toISOString();
-    const next: DriveFile[] = items.map((item, index) => ({
-      id: `file-${Date.now()}-${index}`,
-      name: item.name,
-      segment: nextSegment,
-      size: item.size,
-      kind: item.kind,
-      tags,
-      owner: staffName,
-      previewUrl: item.previewUrl,
-      addedAt: stamp,
-    }));
-    setFiles((current) => [...next, ...current]);
+  const saveUpload = async (items: DriveUploadItem[], nextSegment: string, tags: string[]) => {
+    for (const item of items) {
+      if (!item.file || !item.mimeType) {
+        throw new Error("Choose a file to upload.");
+      }
+
+      const started = await handleCreateDriveUploadUrl({
+        fileName: item.file.name,
+        mimeType: item.mimeType,
+        size: item.file.size,
+        segment: nextSegment,
+        tags,
+        title: item.name,
+      });
+
+      try {
+        await uploadFileToS3(
+          started.uploadUrl,
+          item.file,
+          started.headers?.["Content-Type"] || item.mimeType,
+        );
+        await handleCompleteDriveUpload(String(started.fileId));
+      } catch (error) {
+        try {
+          await handleDeleteDriveFile(String(started.fileId));
+        } catch {
+          // Keep the original upload error if cleanup also fails.
+        }
+        throw new Error(apiErrorMessage(error, "Could not upload the file."));
+      }
+    }
+
+    await loadFiles();
     setSegment("all");
     setKind("all");
     setUploadOpen(false);
   };
 
-  const removeFile = (id: string) => {
-    setFiles((current) => {
-      const found = current.find((file) => file.id === id);
-      if (found?.previewUrl) URL.revokeObjectURL(found.previewUrl);
-      return current.filter((file) => file.id !== id);
+  const openFile = async (file: DriveFile) => {
+    try {
+      await handleGetDriveFile(file.id);
+      if (!file.previewUrl) {
+        await Swal.fire("No preview", "This file does not have a view link yet.", "info");
+        return;
+      }
+      window.open(file.previewUrl, "_blank", "noopener,noreferrer");
+    } catch (error) {
+      await Swal.fire("Open failed", apiErrorMessage(error, "Could not open this file."), "error");
+    }
+  };
+
+  const removeFile = async (id: string) => {
+    const found = files.find((file) => file.id === id);
+    const confirmed = await Swal.fire({
+      title: "Delete this file?",
+      text: found?.name || "This file will be removed from Drive and S3.",
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonText: "Delete",
+      confirmButtonColor: "#e11d48",
     });
+    if (!confirmed.isConfirmed) return;
+
+    try {
+      await handleDeleteDriveFile(id);
+      setFiles((current) => current.filter((file) => file.id !== id));
+    } catch (error) {
+      await Swal.fire("Delete failed", apiErrorMessage(error, "Could not delete this file."), "error");
+    }
   };
 
   return (
@@ -369,7 +433,22 @@ export default function DriveScreen() {
           </div>
         </div>
 
-        {visibleFiles.length === 0 ? (
+        {loading ? (
+          <div className="rounded-2xl border border-slate-200 bg-white px-4 py-14 text-center text-sm text-slate-500">
+            Loading Drive files...
+          </div>
+        ) : loadError ? (
+          <div className="rounded-2xl border border-rose-100 bg-rose-50 px-4 py-10 text-center">
+            <p className="text-sm font-semibold text-rose-700">{loadError}</p>
+            <button
+              type="button"
+              onClick={() => void loadFiles()}
+              className="mt-3 rounded-xl bg-white px-3 py-2 text-xs font-semibold text-slate-700 ring-1 ring-slate-200"
+            >
+              Retry
+            </button>
+          </div>
+        ) : visibleFiles.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-14 text-center text-sm text-slate-500">
             No files in this view. Upload a file to add it here.
           </div>
@@ -377,17 +456,19 @@ export default function DriveScreen() {
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {visibleFiles.map((file) => (
               <article key={file.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-                <FileCover file={file} />
+                <button type="button" onClick={() => void openFile(file)} className="block w-full text-left">
+                  <FileCover file={file} />
+                </button>
                 <div className="flex items-start gap-2 px-3 py-3">
-                  <div className="min-w-0 flex-1">
+                  <button type="button" onClick={() => void openFile(file)} className="min-w-0 flex-1 text-left">
                     <p className="truncate text-sm font-bold text-slate-900">{file.name}</p>
                     <p className="mt-0.5 truncate text-[11px] text-slate-400">
                       By {file.owner} · {file.size > 0 ? formatSize(file.size) : "Link"} · {prettyDate(file.addedAt)}
                     </p>
-                  </div>
+                  </button>
                   <button
                     type="button"
-                    onClick={() => removeFile(file.id)}
+                    onClick={() => void removeFile(file.id)}
                     className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                     aria-label={`Remove ${file.name}`}
                   >
@@ -404,17 +485,17 @@ export default function DriveScreen() {
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
                   <KindIcon kind={file.kind} />
                 </span>
-                <div className="min-w-0 flex-1">
+                <button type="button" onClick={() => void openFile(file)} className="min-w-0 flex-1 text-left">
                   <p className="truncate text-sm font-bold text-slate-900">{file.name}</p>
                   <p className="truncate text-[11px] text-slate-400">
                     {file.segment} · By {file.owner}
                   </p>
-                </div>
+                </button>
                 <span className="text-xs text-slate-500">{file.size > 0 ? formatSize(file.size) : "Link"}</span>
                 <span className="hidden text-xs text-slate-400 sm:inline">{prettyDate(file.addedAt)}</span>
                 <button
                   type="button"
-                  onClick={() => removeFile(file.id)}
+                  onClick={() => void removeFile(file.id)}
                   className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                   aria-label={`Remove ${file.name}`}
                 >

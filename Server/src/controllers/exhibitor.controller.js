@@ -218,10 +218,57 @@ const notifyApplicationReceived = async exhibitor => {
   }
 };
 
+const ALLOWED_GENDERS = new Set(['Male', 'Female', 'Other', '']);
+
+const exhibitorBelongsToCheckout = (exhibitor, checkout, razorpayPaymentId) => {
+  if (!exhibitor) return false;
+  if (String(exhibitor.phone || '') !== String(checkout.phone || '')) return false;
+  const orderMatch = Boolean(checkout.razorpayOrderId) && exhibitor.razorpayOrderId === checkout.razorpayOrderId;
+  const paymentMatch = Boolean(razorpayPaymentId) && exhibitor.razorpayPaymentId === razorpayPaymentId;
+  return orderMatch || paymentMatch;
+};
+
+const exhibitorFullyMatchesCheckout = (exhibitor, checkout, razorpayPaymentId) =>
+  exhibitorBelongsToCheckout(exhibitor, checkout, razorpayPaymentId) &&
+  exhibitor.razorpayOrderId === checkout.razorpayOrderId &&
+  (!razorpayPaymentId || exhibitor.razorpayPaymentId === razorpayPaymentId);
+
+const checkoutFee = checkout => {
+  const amount = Number(checkout?.amount);
+  return Number.isFinite(amount) && amount > 0 ? amount : APPLICATION_FEE;
+};
+
+const syncExhibitorPayment = async (exhibitor, checkout, razorpayPaymentId) => {
+  let dirty = false;
+  if (exhibitor.razorpayOrderId !== checkout.razorpayOrderId) {
+    exhibitor.razorpayOrderId = checkout.razorpayOrderId;
+    dirty = true;
+  }
+  if (razorpayPaymentId && exhibitor.razorpayPaymentId !== razorpayPaymentId) {
+    exhibitor.razorpayPaymentId = razorpayPaymentId;
+    dirty = true;
+  }
+  if (exhibitor.paymentStatus !== 'paid') {
+    exhibitor.paymentStatus = 'paid';
+    dirty = true;
+  }
+  const fee = checkoutFee(checkout);
+  if (Number(exhibitor.amountPaid) !== fee) {
+    exhibitor.amountPaid = fee;
+    dirty = true;
+  }
+  if (Number(exhibitor.applicationFee) !== fee) {
+    exhibitor.applicationFee = fee;
+    dirty = true;
+  }
+  if (dirty) await exhibitor.save();
+  return exhibitor;
+};
+
 const fulfillPaidCheckout = async (checkout, razorpayPaymentId) => {
   if (checkout.status === 'paid' && checkout.exhibitorId && checkout.completionToken) {
     const existing = await Exhibitor.findById(checkout.exhibitorId);
-    if (existing) {
+    if (exhibitorFullyMatchesCheckout(existing, checkout, checkout.razorpayPaymentId || razorpayPaymentId)) {
       return {
         completionToken: checkout.completionToken,
         detailsPending: !existing.prositeUrl,
@@ -232,32 +279,54 @@ const fulfillPaidCheckout = async (checkout, razorpayPaymentId) => {
   await confirmCapturedPayment({
     razorpayOrderId: checkout.razorpayOrderId,
     razorpayPaymentId,
+    expectedAmount: checkoutFee(checkout),
   });
 
   const completionToken = checkout.completionToken || crypto.randomBytes(24).toString('hex');
+  const fee = checkoutFee(checkout);
   let exhibitor = checkout.exhibitorId ? await Exhibitor.findById(checkout.exhibitorId) : null;
-  if (!exhibitor) {
-    exhibitor = await Exhibitor.create({
-      name: checkout.name,
-      phone: checkout.phone,
-      alternativePhone: checkout.alternativePhone || '',
-      dateOfBirth: checkout.dateOfBirth || '',
-      gender: checkout.gender || '',
-      city: checkout.city || '',
-      prositeUrl: '',
-      category: '',
-      exhibitionNumber: checkout.exhibitionNumber,
-      applicationFee: APPLICATION_FEE,
-      amountPaid: APPLICATION_FEE,
-      paymentStatus: 'paid',
-      razorpayOrderId: checkout.razorpayOrderId,
-      razorpayPaymentId,
-      paidAt: new Date(),
-      status: 'pending',
-      source: 'customer',
-    });
-    await notifyApplicationReceived(exhibitor);
+  if (!exhibitorBelongsToCheckout(exhibitor, checkout, razorpayPaymentId)) exhibitor = null;
+  if (!exhibitor && razorpayPaymentId) {
+    const byPayment = await Exhibitor.findOne({razorpayPaymentId});
+    if (exhibitorBelongsToCheckout(byPayment, checkout, razorpayPaymentId)) exhibitor = byPayment;
   }
+  if (!exhibitor && checkout.razorpayOrderId) {
+    const byOrder = await Exhibitor.findOne({razorpayOrderId: checkout.razorpayOrderId});
+    if (exhibitorBelongsToCheckout(byOrder, checkout, razorpayPaymentId)) exhibitor = byOrder;
+  }
+  if (!exhibitor) {
+    try {
+      exhibitor = await Exhibitor.create({
+        name: checkout.name,
+        phone: checkout.phone,
+        alternativePhone: checkout.alternativePhone || '',
+        dateOfBirth: checkout.dateOfBirth || '',
+        gender: ALLOWED_GENDERS.has(checkout.gender) ? checkout.gender : '',
+        city: checkout.city || '',
+        prositeUrl: '',
+        category: '',
+        exhibitionNumber: checkout.exhibitionNumber,
+        applicationFee: fee,
+        amountPaid: fee,
+        paymentStatus: 'paid',
+        razorpayOrderId: checkout.razorpayOrderId,
+        razorpayPaymentId,
+        paidAt: new Date(),
+        status: 'pending',
+        source: 'customer',
+      });
+      await notifyApplicationReceived(exhibitor);
+    } catch (createError) {
+      if (createError?.code !== 11000) throw createError;
+      const duplicate = await Exhibitor.findOne({
+        $or: [{razorpayPaymentId}, {razorpayOrderId: checkout.razorpayOrderId}],
+      });
+      if (!exhibitorBelongsToCheckout(duplicate, checkout, razorpayPaymentId)) throw createError;
+      exhibitor = duplicate;
+    }
+  }
+
+  await syncExhibitorPayment(exhibitor, checkout, razorpayPaymentId);
 
   checkout.status = 'paid';
   checkout.exhibitorId = exhibitor._id;
@@ -269,6 +338,54 @@ const fulfillPaidCheckout = async (checkout, razorpayPaymentId) => {
     completionToken,
     detailsPending: !exhibitor.prositeUrl,
   };
+};
+
+const findCapturedPaymentId = async checkout => {
+  const payments = await fetchRazorpayOrderPayments(checkout.razorpayOrderId);
+  const captured = (payments?.items || []).find(
+    payment => payment.status === 'captured' || payment.status === 'authorized',
+  );
+  if (captured?.id) return captured.id;
+  return '';
+};
+
+let reconcileInFlight = null;
+
+export const reconcileCapturedCheckouts = async () => {
+  if (reconcileInFlight) return reconcileInFlight;
+
+  reconcileInFlight = (async () => {
+    const openCheckouts = await ExhibitorCheckout.find({
+      status: {$in: ['pending', 'verifying', 'paid', 'conflict']},
+    }).sort({createdAt: -1});
+
+    const recoverCheckout = async checkout => {
+      try {
+        if (checkout.status === 'paid' && checkout.exhibitorId) {
+          const existing = await Exhibitor.findById(checkout.exhibitorId);
+          if (exhibitorFullyMatchesCheckout(existing, checkout, checkout.razorpayPaymentId)) return;
+        }
+        const paymentId = await findCapturedPaymentId(checkout);
+        if (!paymentId) return;
+        await fulfillPaidCheckout(checkout, paymentId);
+      } catch (reconcileError) {
+        console.error(
+          'reconcileCapturedCheckouts error:',
+          checkout.razorpayOrderId,
+          reconcileError?.message || reconcileError,
+        );
+      }
+    };
+
+    const concurrency = 4;
+    for (let index = 0; index < openCheckouts.length; index += concurrency) {
+      await Promise.all(openCheckouts.slice(index, index + concurrency).map(recoverCheckout));
+    }
+  })().finally(() => {
+    reconcileInFlight = null;
+  });
+
+  return reconcileInFlight;
 };
 
 const resumeCapturedCheckout = async (phone, exhibitionNumber) => {
@@ -297,12 +414,7 @@ const resumeCapturedCheckout = async (phone, exhibitionNumber) => {
   }).sort({createdAt: -1});
 
   for (const checkout of openCheckouts) {
-    let paymentId = checkout.razorpayPaymentId;
-    if (!paymentId) {
-      const payments = await fetchRazorpayOrderPayments(checkout.razorpayOrderId);
-      const captured = (payments?.items || []).find(payment => payment.status === 'captured');
-      paymentId = captured?.id || '';
-    }
+    const paymentId = await findCapturedPaymentId(checkout);
     if (!paymentId) continue;
 
     try {
@@ -315,7 +427,8 @@ const resumeCapturedCheckout = async (phone, exhibitionNumber) => {
   return null;
 };
 
-const confirmCapturedPayment = async ({razorpayOrderId, razorpayPaymentId}) => {
+const confirmCapturedPayment = async ({razorpayOrderId, razorpayPaymentId, expectedAmount = APPLICATION_FEE}) => {
+  const expectedPaise = Math.round(Number(expectedAmount) * 100);
   let payment = await fetchRazorpayPayment(razorpayPaymentId);
   if (String(payment?.order_id || '') !== razorpayOrderId) {
     const error = new Error('Payment does not match this application.');
@@ -323,14 +436,14 @@ const confirmCapturedPayment = async ({razorpayOrderId, razorpayPaymentId}) => {
     throw error;
   }
   const order = await fetchRazorpayOrder(razorpayOrderId);
-  if (Number(order?.amount) !== APPLICATION_FEE_PAISE) {
-    const error = new Error(`Payment amount does not match the ₹${APPLICATION_FEE} application fee.`);
+  if (Number(order?.amount) !== expectedPaise) {
+    const error = new Error(`Payment amount does not match the ₹${expectedAmount} application fee.`);
     error.status = 400;
     throw error;
   }
   // Customer fee bearer adds Razorpay's convenience fee on top of the order amount.
-  if (Number(payment?.amount) < APPLICATION_FEE_PAISE) {
-    const error = new Error(`Payment amount does not match the ₹${APPLICATION_FEE} application fee.`);
+  if (Number(payment?.amount) < expectedPaise) {
+    const error = new Error(`Payment amount does not match the ₹${expectedAmount} application fee.`);
     error.status = 400;
     throw error;
   }
@@ -466,6 +579,19 @@ export const verifyExhibitorPayment = async (req, res) => {
       {new: true},
     );
     if (!locked) {
+      const paidCheckout = await ExhibitorCheckout.findOne({razorpayOrderId, status: 'paid'});
+      if (paidCheckout?.exhibitorId) {
+        const existing = await Exhibitor.findById(paidCheckout.exhibitorId);
+        if (existing) {
+          return res.status(200).json({
+            success: true,
+            message: existing.prositeUrl ? 'Application submitted.' : 'Payment received.',
+            completionToken: paidCheckout.completionToken,
+            detailsPending: !existing.prositeUrl,
+            data: toRow(existing),
+          });
+        }
+      }
       return res.status(409).json({
         success: false,
         message: 'This payment is already being confirmed.',
@@ -473,67 +599,22 @@ export const verifyExhibitorPayment = async (req, res) => {
     }
 
     try {
-      await confirmCapturedPayment({
-        razorpayOrderId: locked.razorpayOrderId,
-        razorpayPaymentId,
+      const result = await fulfillPaidCheckout(locked, razorpayPaymentId);
+      const exhibitor = await Exhibitor.findOne({razorpayOrderId: locked.razorpayOrderId});
+      return res.status(201).json({
+        success: true,
+        message: 'Payment received.',
+        completionToken: result.completionToken,
+        detailsPending: result.detailsPending,
+        data: exhibitor ? toRow(exhibitor) : undefined,
       });
     } catch (confirmError) {
-      locked.status = 'pending';
-      await locked.save();
+      if (locked.status === 'verifying') {
+        locked.status = 'pending';
+        await locked.save();
+      }
       throw confirmError;
     }
-
-    const completionToken = crypto.randomBytes(24).toString('hex');
-    let exhibitor;
-    try {
-      exhibitor = await Exhibitor.create({
-        name: locked.name,
-        phone: locked.phone,
-        alternativePhone: locked.alternativePhone || '',
-        dateOfBirth: locked.dateOfBirth || '',
-        gender: locked.gender || '',
-        city: locked.city || '',
-        prositeUrl: '',
-        category: '',
-        exhibitionNumber: locked.exhibitionNumber,
-        applicationFee: APPLICATION_FEE,
-        amountPaid: APPLICATION_FEE,
-        paymentStatus: 'paid',
-        razorpayOrderId: locked.razorpayOrderId,
-        razorpayPaymentId,
-        paidAt: new Date(),
-        status: 'pending',
-        source: 'customer',
-      });
-    } catch (createError) {
-      if (createError?.code === 11000) {
-        locked.status = 'conflict';
-        await locked.save();
-        return res.status(409).json({
-          success: false,
-          message: `This application is already registered. Contact us if ₹${APPLICATION_FEE} was deducted.`,
-        });
-      }
-      locked.status = 'pending';
-      await locked.save();
-      throw createError;
-    }
-
-    locked.status = 'paid';
-    locked.exhibitorId = exhibitor._id;
-    locked.razorpayPaymentId = razorpayPaymentId;
-    locked.completionToken = completionToken;
-    await locked.save();
-
-    const whatsapp = await notifyApplicationReceived(exhibitor);
-    return res.status(201).json({
-      success: true,
-      message: 'Payment received.',
-      completionToken,
-      detailsPending: true,
-      data: toRow(exhibitor),
-      whatsappDelivered: Boolean(whatsapp?.delivered),
-    });
   } catch (error) {
     console.error('verifyExhibitorPayment error:', error?.message || error);
     return res.status(error?.status || 500).json({
@@ -624,6 +705,11 @@ export const completeExhibitorApplication = async (req, res) => {
 
 export const getExhibitors = async (req, res) => {
   try {
+    try {
+      await reconcileCapturedCheckouts();
+    } catch (reconcileError) {
+      console.error('getExhibitors reconcile error:', reconcileError?.message || reconcileError);
+    }
     const filter = {};
     const status = clean(req.query.status).toLowerCase();
     const search = clean(req.query.search);

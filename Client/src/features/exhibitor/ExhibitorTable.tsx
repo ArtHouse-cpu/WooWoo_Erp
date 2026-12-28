@@ -95,7 +95,9 @@ export default function ExhibitorTable() {
       const res = await handleUpdateExhibitor(id, { status: next });
       setRows((prev) => prev.map((row) => (row._id === id ? res.data : row)));
       if (res.whatsappDelivered === false) {
-        toast.error("Status updated, but the WhatsApp confirmation was not sent.");
+        toast.error(
+          "Status updated, but the WhatsApp confirmation was not sent.",
+        );
       } else if (res.whatsappDelivered) {
         toast.success("Status updated and WhatsApp confirmation sent.");
       } else {
@@ -105,7 +107,7 @@ export default function ExhibitorTable() {
       toast.error(getErrorMessage(error, "Could not update status."));
     }
   };
-//Delete Api call
+  //Delete Api call
   const approve = async (payload: {
     paymentMode: string;
     invoiceNumber: string;
@@ -143,7 +145,9 @@ export default function ExhibitorTable() {
     setSavingApproval(true);
     try {
       const res = await handleApproveExhibitor(approving._id, payload);
-      setRows((prev) => prev.map((row) => (row._id === approving._id ? res.data : row)));
+      setRows((prev) =>
+        prev.map((row) => (row._id === approving._id ? res.data : row)),
+      );
       setApproving(null);
       if (res.whatsappDelivered === false) {
         toast.error("Approved, but the WhatsApp confirmation was not sent.");
@@ -174,7 +178,12 @@ export default function ExhibitorTable() {
     <div className="space-y-4 p-3 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Exhibitors</h1>
+          <h1 className="text-xl font-bold text-slate-900">
+            Exhibitors
+            <span className="rounded-full bg-violet-100 px-2.5 py-0.5 text-sm font-semibold text-violet-700">
+              {rows.length}
+            </span>
+          </h1>
           <p className="text-sm text-slate-500">
             Stall applications for the 4th Creative Exhibition
           </p>
@@ -238,13 +247,19 @@ export default function ExhibitorTable() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={9} className="px-3 py-8 text-center text-slate-500">
+                <td
+                  colSpan={9}
+                  className="px-3 py-8 text-center text-slate-500"
+                >
                   Loading exhibitors…
                 </td>
               </tr>
             ) : visible.length === 0 ? (
               <tr>
-                <td colSpan={9} className="px-3 py-8 text-center text-slate-500">
+                <td
+                  colSpan={9}
+                  className="px-3 py-8 text-center text-slate-500"
+                >
                   No exhibitor applications yet.
                 </td>
               </tr>
@@ -252,7 +267,9 @@ export default function ExhibitorTable() {
               visible.map((row) => (
                 <tr key={row._id} className="border-t border-slate-100">
                   <td className="px-3 py-3">
-                    <div className="font-semibold text-slate-900">{row.name}</div>
+                    <div className="font-semibold text-slate-900">
+                      {row.name}
+                    </div>
                     <div className="text-xs text-slate-500">
                       {row.phone || "No WhatsApp"}
                     </div>
@@ -275,8 +292,15 @@ export default function ExhibitorTable() {
                   </td>
                   <td className="px-3 py-3">
                     <div className="font-semibold text-slate-900">
-                      {row.paymentStatus === "paid" ? "Paid" : row.paymentStatus === "refunded" ? "Refunded" : "Unpaid"}
-                      {" · "}₹{row.paymentStatus === "paid" ? row.amountPaid || row.applicationFee : row.applicationFee}
+                      {row.paymentStatus === "paid"
+                        ? "Paid"
+                        : row.paymentStatus === "refunded"
+                          ? "Refunded"
+                          : "Unpaid"}
+                      {" · "}₹
+                      {row.paymentStatus === "paid"
+                        ? row.amountPaid || row.applicationFee
+                        : row.applicationFee}
                     </div>
                     <div className="text-xs text-slate-500">
                       {row.razorpayPaymentId || "No Razorpay payment"}
@@ -289,7 +313,9 @@ export default function ExhibitorTable() {
                     {canUpdate ? (
                       <select
                         value={row.status}
-                        onChange={(e) => void updateStatus(row._id, e.target.value)}
+                        onChange={(e) =>
+                          void updateStatus(row._id, e.target.value)
+                        }
                         className="rounded-md border border-slate-200 px-2 py-1 text-xs"
                       >
                         {STATUSES.map((item) => (
@@ -302,7 +328,9 @@ export default function ExhibitorTable() {
                       row.status
                     )}
                   </td>
-                  <td className="px-3 py-3 whitespace-nowrap">{formatDateTime(row.createdAt)}</td>
+                  <td className="px-3 py-3 whitespace-nowrap">
+                    {formatDateTime(row.createdAt)}
+                  </td>
                   <td className="px-3 py-3">
                     <button
                       type="button"
