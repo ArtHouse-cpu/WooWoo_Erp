@@ -542,13 +542,13 @@ export default function ExhibitPage() {
                 </span>
                 <p className="truncate text-[11px] font-extrabold leading-none text-[#3b0764]">
                   Application closes in{" "}
-                  <span className="text-[#e11d48]">3 Days.</span>
+                  <span className="text-[#e11d48]">6 Hours</span>
                 </p>
               </div>
               <div className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#e11d48] px-2.5 py-1.5 text-white">
                 <Store size={14} strokeWidth={2.2} />
                 <p className="text-[11px] font-extrabold leading-none">
-                  Only <span className="text-[#facc15]">2 Stalls Left</span>
+                  Only <span className="text-[#facc15]">1 Stalls Left</span>
                 </p>
               </div>
             </div>
