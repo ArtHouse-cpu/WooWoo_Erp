@@ -755,6 +755,26 @@ export default function CreateFoodScreen() {
                     </p>
                   </div>
                 )}
+                {viewFood.manageInventory && (viewFood.recipeIngredients?.length || 0) > 0 ? (
+                  <div className="pt-1">
+                    <div className="mb-1 flex items-center justify-between">
+                      <span className="text-slate-500">Recipe ingredients</span>
+                      <span className="font-semibold text-slate-800">
+                        ₹{Number(viewFood.recipeCost || 0).toLocaleString("en-IN")}
+                      </span>
+                    </div>
+                    <ul className="space-y-1 rounded-xl border border-slate-100 bg-slate-50 p-2.5">
+                      {viewFood.recipeIngredients?.map((row) => (
+                        <li key={`${row.itemId || row.itemName}-${row.unit}`} className="flex justify-between gap-2 text-slate-700">
+                          <span className="truncate">{row.itemName}</span>
+                          <span className="shrink-0">
+                            {row.quantity} {row.unit} · ₹{Number(row.amount || 0).toLocaleString("en-IN")}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
               </div>
             </div>
 

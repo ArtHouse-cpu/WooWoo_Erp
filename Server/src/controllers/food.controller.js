@@ -45,6 +45,89 @@ export const uploadFoodImage = multer({
   limits: {fileSize: 5 * 1024 * 1024},
 });
 
+export const RECIPE_UNITS = [
+  'Kilogram (kg)',
+  'Gram (g)',
+  'Milligram (mg)',
+  'Litre (L)',
+  'Millilitre (ml)',
+  'Piece (pcs)',
+  'Dozen',
+  'Packet',
+  'Bottle',
+  'Box',
+  'Cup',
+  'Tablespoon (tbsp)',
+  'Teaspoon (tsp)',
+  'Plate',
+  'Slice',
+  'Bundle',
+  'Serving',
+];
+
+const RECIPE_UNIT_SET = new Set(RECIPE_UNITS);
+
+const recipeError = message => {
+  const error = new Error(message);
+  error.status = 400;
+  return error;
+};
+
+const parseRecipeIngredients = (body, manageInventory) => {
+  if (!manageInventory) return {recipeIngredients: [], recipeCost: 0};
+
+  let raw = body.recipeIngredients;
+  if (raw === undefined || raw === null || raw === '') raw = [];
+  if (typeof raw === 'string') {
+    try {
+      raw = JSON.parse(raw);
+    } catch {
+      throw recipeError('Recipe ingredients are invalid.');
+    }
+  }
+  if (!Array.isArray(raw)) throw recipeError('Recipe ingredients must be a list.');
+
+  const seen = new Set();
+  const recipeIngredients = raw.map((row, index) => {
+    const itemName = String(row?.itemName || '').trim();
+    const unit = String(row?.unit || '').trim();
+    const quantity = Number(row?.quantity);
+    const amount = Number(row?.amount);
+    const itemId = String(row?.itemId || '').trim();
+    const label = itemName || `ingredient ${index + 1}`;
+
+    if (!itemName) throw recipeError(`Select an item for ingredient ${index + 1}.`);
+    if (!RECIPE_UNIT_SET.has(unit)) throw recipeError(`Select a unit for ${label}.`);
+    if (!Number.isFinite(quantity) || quantity <= 0) {
+      throw recipeError(`Enter a quantity greater than 0 for ${label}.`);
+    }
+    if (!Number.isFinite(amount) || amount < 0) {
+      throw recipeError(`Enter an amount for ${label}.`);
+    }
+
+    const idKey = itemId.toLowerCase();
+    const nameKey = itemName.toLowerCase();
+    if ((idKey && seen.has(idKey)) || seen.has(nameKey)) {
+      throw recipeError(`${itemName} is already in this recipe.`);
+    }
+    if (idKey) seen.add(idKey);
+    seen.add(nameKey);
+
+    return {
+      itemId,
+      itemName,
+      unit,
+      quantity,
+      amount: Math.round(amount * 100) / 100,
+    };
+  });
+
+  const recipeCost = Math.round(
+    recipeIngredients.reduce((sum, row) => sum + row.amount, 0) * 100,
+  ) / 100;
+  return {recipeIngredients, recipeCost};
+};
+
 const readFoodLowStockAlert = value => {
   if (value === undefined || value === null || String(value).trim() === '') return null;
   const num = Number(value);
@@ -74,6 +157,7 @@ const buildFoodPayload = (body = {}, imageUrl) => {
     lowStockAlertLevel: manageInventory
       ? readFoodLowStockAlert(body.lowStockAlertLevel)
       : null,
+    ...parseRecipeIngredients(body, manageInventory),
     isVeg: body.isVeg === true || body.isVeg === 'true' || body.isVeg === '1',
     // Available → Active, Not Available → Inactive
     status:
@@ -240,6 +324,14 @@ export const updateFood = async (req, res) => {
       payload.inventorySince = new Date();
     } else if (existing.inventorySince) {
       payload.inventorySince = existing.inventorySince;
+    }
+
+    if (
+      payload.manageInventory &&
+      (req.body.recipeIngredients === undefined || req.body.recipeIngredients === null)
+    ) {
+      payload.recipeIngredients = existing.recipeIngredients || [];
+      payload.recipeCost = Number(existing.recipeCost) || 0;
     }
 
     const food = await Food.findByIdAndUpdate(id, payload, {

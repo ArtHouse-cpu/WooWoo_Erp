@@ -115,6 +115,9 @@ interface FoodItem {
   imageUrl?: string | null;
   status?: "Active" | "Inactive";
   manageInventory?: boolean;
+  lowStockAlertLevel?: number | null;
+  recipeIngredients?: FoodPayload["recipeIngredients"];
+  recipeCost?: number;
   applyMembershipDiscount?: boolean;
   availableStock?: number | null;
 }
@@ -157,6 +160,10 @@ function mapApiFood(raw: any): FoodItem | null {
     imageUrl: imageUrl || null,
     status: raw?.status === "Inactive" ? "Inactive" : "Active",
     manageInventory: raw?.manageInventory === true || raw?.manageInventory === "true",
+    lowStockAlertLevel:
+      raw?.lowStockAlertLevel == null ? null : Math.max(0, Number(raw.lowStockAlertLevel) || 0),
+    recipeIngredients: Array.isArray(raw?.recipeIngredients) ? raw.recipeIngredients : [],
+    recipeCost: Math.max(0, Number(raw?.recipeCost) || 0),
     applyMembershipDiscount:
       raw?.applyMembershipDiscount !== false && raw?.applyMembershipDiscount !== "false",
     availableStock:
@@ -195,6 +202,9 @@ function foodItemToPayload(food: FoodItem): FoodPayload {
     description: food.description || "",
     isVeg: food.isVeg,
     manageInventory: food.manageInventory === true,
+    lowStockAlertLevel: food.lowStockAlertLevel ?? null,
+    recipeIngredients: food.recipeIngredients || [],
+    recipeCost: food.recipeCost || 0,
     applyMembershipDiscount: food.applyMembershipDiscount !== false,
     status: food.status === "Inactive" ? "Inactive" : "Active",
     imageUrl: food.imageUrl || null,

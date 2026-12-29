@@ -1,7 +1,13 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { ImagePlus, Loader2, X } from "lucide-react";
-import type { FoodPayload } from "@/services/apiClient";
+import type { FoodPayload, FoodRecipeIngredient } from "@/services/apiClient";
 import { closeIfConfirmed } from "@/utils/confirmClose";
+import RecipeIngredientsEditor from "@/features/catalogue/components/RecipeIngredientsEditor";
+import {
+  RECIPE_UNITS,
+  recipeRowsFromFood,
+  type RecipeRow,
+} from "@/features/catalogue/components/recipeIngredients";
 
 export type FoodFormPayload = {
   name: string;
@@ -11,6 +17,7 @@ export type FoodFormPayload = {
   isPackaged: boolean;
   manageInventory: boolean;
   lowStockAlertLevel: number | null;
+  recipeIngredients: FoodRecipeIngredient[];
   applyMembershipDiscount: boolean;
   description: string;
   isVeg: boolean;
@@ -50,6 +57,7 @@ const emptyForm: FoodFormPayload = {
   isPackaged: false,
   manageInventory: false,
   lowStockAlertLevel: null,
+  recipeIngredients: [],
   applyMembershipDiscount: true,
   description: "",
   isVeg: true,
@@ -64,6 +72,8 @@ export default function AddFoodModal({
   initialFood = null,
 }: Props) {
   const [form, setForm] = useState<FoodFormPayload>(emptyForm);
+  const [recipeRows, setRecipeRows] = useState<RecipeRow[]>([]);
+  const [recipeError, setRecipeError] = useState("");
   const [preview, setPreview] = useState<string | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
 
@@ -81,15 +91,20 @@ export default function AddFoodModal({
           initialFood.lowStockAlertLevel == null
             ? null
             : Math.max(0, Number(initialFood.lowStockAlertLevel) || 0),
+        recipeIngredients: initialFood.recipeIngredients || [],
         applyMembershipDiscount: initialFood.applyMembershipDiscount !== false,
         description: String(initialFood.description || ""),
         isVeg: initialFood.isVeg !== false,
         status: initialFood.status === "Inactive" ? "Inactive" : "Active",
       });
+      setRecipeRows(recipeRowsFromFood(initialFood.recipeIngredients));
+      setRecipeError("");
       setPreview(initialFood.imageUrl || null);
       setImageFile(null);
     } else {
       setForm(emptyForm);
+      setRecipeRows([]);
+      setRecipeError("");
       setPreview(null);
       setImageFile(null);
     }
@@ -106,15 +121,56 @@ export default function AddFoodModal({
     setPreview(URL.createObjectURL(file));
   };
 
+  const recipeValidation = () => {
+    if (!form.manageInventory) return "";
+    const filled = recipeRows.filter((row) => row.itemName || row.quantity || row.amount);
+    const seen = new Set<string>();
+    for (const [index, row] of filled.entries()) {
+      const label = row.itemName || `ingredient ${index + 1}`;
+      if (!row.itemName) return `Select an item for ingredient ${index + 1}.`;
+      if (!RECIPE_UNITS.includes(row.unit as (typeof RECIPE_UNITS)[number])) {
+        return `Select a unit for ${label}.`;
+      }
+      if (!Number.isFinite(Number(row.quantity)) || Number(row.quantity) <= 0) {
+        return `Enter a quantity greater than 0 for ${label}.`;
+      }
+      if (!Number.isFinite(Number(row.amount)) || Number(row.amount) < 0) {
+        return `Enter an amount for ${label}.`;
+      }
+      const idKey = String(row.itemId || "").toLowerCase();
+      const nameKey = row.itemName.toLowerCase();
+      if ((idKey && seen.has(idKey)) || seen.has(nameKey)) {
+        return `${row.itemName} is already in this recipe.`;
+      }
+      if (idKey) seen.add(idKey);
+      seen.add(nameKey);
+    }
+    return "";
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!form.name.trim() || loading) return;
+    const nextRecipeError = recipeValidation();
+    setRecipeError(nextRecipeError);
+    if (nextRecipeError) return;
     await onSubmit(
       {
         ...form,
         name: form.name.trim(),
         price: Number(form.price || 0),
         status: form.status,
+        recipeIngredients: form.manageInventory
+          ? recipeRows
+              .filter((row) => row.itemName)
+              .map(({ itemId, itemName, unit, quantity, amount }) => ({
+                itemId,
+                itemName,
+                unit,
+                quantity: Number(quantity) || 0,
+                amount: Number(amount) || 0,
+              }))
+          : [],
       },
       imageFile,
     );
@@ -127,7 +183,7 @@ export default function AddFoodModal({
         if (e.currentTarget === e.target && !loading) void closeIfConfirmed(onClose);
       }}
     >
-      <div className="flex h-[100dvh] w-full max-w-2xl flex-col overflow-hidden bg-white shadow-xl sm:h-auto sm:max-h-[min(92dvh,760px)] sm:rounded-2xl">
+      <div className="flex h-[100dvh] w-full max-w-4xl flex-col overflow-hidden bg-white shadow-xl sm:h-auto sm:max-h-[min(92dvh,860px)] sm:rounded-2xl">
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-100 px-4 py-4 sm:px-6">
           <div className="min-w-0">
             <h2 className="text-lg font-semibold text-slate-900">
@@ -374,6 +430,20 @@ export default function AddFoodModal({
                 </button>
               </div>
             </div>
+
+            {form.manageInventory ? (
+              <div className="sm:col-span-2">
+                <RecipeIngredientsEditor
+                  rows={recipeRows}
+                  onChange={(next) => {
+                    setRecipeRows(next);
+                    setRecipeError("");
+                  }}
+                  disabled={loading}
+                  error={recipeError}
+                />
+              </div>
+            ) : null}
 
             <div className="sm:col-span-2">
               <label className={labelClass}>Food Image</label>

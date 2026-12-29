@@ -60,6 +60,7 @@ import erpActivityRoutes from './routes/erpActivity.route.js';
 import {activityLogger, requestContext} from './middlewares/activityLogger.middleware.js';
 import driveRoutes from './routes/drive.route.js';
 import {reconcileCapturedCheckouts} from './controllers/exhibitor.controller.js';
+import itemsRoutes from './routes/items.route.js'
 
 // import activityRoutes from './routes/activity.route.js';
 
@@ -218,6 +219,11 @@ app.use('/api/exhibitor', exhibitorRoutes);
 //Drive module
 app.use('/api/drive',driveRoutes);
 
+
+// Inventory item names used by food recipes
+// app.use('/api/Items', itemsRoutes);
+app.use('/api/items', itemsRoutes);
+// app.use('/api/recipe')
 
 app.get("/", (req, res) => {
   res.send("🚀 Server is live and running...");

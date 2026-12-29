@@ -3233,6 +3233,19 @@ export const handleDeleteSpaceBooking = async (id: string) => {
   return response.data as { success: boolean; message?: string };
 };
 
+export type FoodRecipeIngredient = {
+  itemId?: string;
+  itemName: string;
+  unit: string;
+  quantity: number;
+  amount: number;
+};
+
+export type FoodRecipeItem = {
+  id: string;
+  name: string;
+};
+
 export type FoodPayload = {
   _id?: string;
   name: string;
@@ -3243,6 +3256,8 @@ export type FoodPayload = {
   isPackaged?: boolean;
   manageInventory?: boolean;
   lowStockAlertLevel?: number | null;
+  recipeIngredients?: FoodRecipeIngredient[];
+  recipeCost?: number;
   applyMembershipDiscount?: boolean;
   availableStock?: number | null;
   description?: string;
@@ -3286,6 +3301,22 @@ export const handleDeleteFoodOffer = async (id: string) => {
   return response.data as { success: boolean; message?: string };
 };
 
+export const handleGetInventoryItems = async (signal?: AbortSignal) => {
+  const response = await axiosInstance.get("/api/items", { signal });
+  const rows = Array.isArray(response.data?.data) ? response.data.data : [];
+  return {
+    success: Boolean(response.data?.success),
+    message: response.data?.message as string | undefined,
+    items: rows
+      .map((row: { _id?: string; id?: string; name?: string }) => ({
+        id: String(row._id || row.id || ""),
+        name: String(row.name || "").trim(),
+      }))
+      .filter((row: FoodRecipeItem) => row.id && row.name)
+      .sort((a: FoodRecipeItem, b: FoodRecipeItem) => a.name.localeCompare(b.name)),
+  };
+};
+
 export const handleGetFoods = async (
   params?: { search?: string; category?: string; status?: string },
   signal?: AbortSignal,
@@ -3323,6 +3354,9 @@ export const foodPayloadToFormData = (
       "lowStockAlertLevel",
       payload.lowStockAlertLevel == null ? "" : String(payload.lowStockAlertLevel),
     );
+  }
+  if (payload.recipeIngredients !== undefined) {
+    fd.append("recipeIngredients", JSON.stringify(payload.recipeIngredients));
   }
   if (payload.applyMembershipDiscount !== undefined) {
     fd.append(
