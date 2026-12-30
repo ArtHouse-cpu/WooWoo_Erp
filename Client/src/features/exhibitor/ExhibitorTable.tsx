@@ -88,15 +88,7 @@ export default function ExhibitorTable() {
     try {
       const res = await handleUpdateExhibitor(id, { status: next });
       setRows((prev) => prev.map((row) => (row._id === id ? res.data : row)));
-      if (res.whatsappDelivered === false) {
-        toast.error(
-          "Status updated, but the WhatsApp confirmation was not sent.",
-        );
-      } else if (res.whatsappDelivered) {
-        toast.success("Status updated and WhatsApp confirmation sent.");
-      } else {
-        toast.success("Status updated");
-      }
+      toast.success("Status updated");
     } catch (error) {
       toast.error(getErrorMessage(error, "Could not update status."));
     }
@@ -176,15 +168,7 @@ export default function ExhibitorTable() {
         prev.map((row) => (row._id === editing._id ? res.data : row)),
       );
       setEditing(null);
-      if (res.whatsappDelivered === false) {
-        toast.error(
-          "Exhibitor updated, but the WhatsApp confirmation was not sent.",
-        );
-      } else if (res.whatsappDelivered) {
-        toast.success("Exhibitor updated and WhatsApp confirmation sent.");
-      } else {
-        toast.success("Exhibitor updated");
-      }
+      toast.success("Exhibitor updated");
     } catch (error) {
       toast.error(getErrorMessage(error, "Could not update exhibitor."));
     } finally {

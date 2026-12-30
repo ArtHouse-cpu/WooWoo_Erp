@@ -798,11 +798,6 @@ export const updateExhibitor = async (req, res) => {
     if (!Object.keys(data).length) {
       return res.status(400).json({success: false, message: 'Nothing to update.'});
     }
-    const previous = await Exhibitor.findById(req.params.id).lean();
-    if (!previous) {
-      return res.status(404).json({success: false, message: 'Exhibitor not found.'});
-    }
-
     const exhibitor = await Exhibitor.findByIdAndUpdate(req.params.id, data, {
       new: true,
       runValidators: true,
@@ -811,27 +806,10 @@ export const updateExhibitor = async (req, res) => {
       return res.status(404).json({success: false, message: 'Exhibitor not found.'});
     }
 
-    const becameApproved =
-      APPROVED_STATUSES.has(exhibitor.status) &&
-      !APPROVED_STATUSES.has(previous.status);
-    let whatsapp = null;
-    if (becameApproved && exhibitor.phone) {
-      try {
-        whatsapp = await sendExhibitorWhatsApp({
-          to: exhibitor.phone,
-          templateName: 'exselectstall',
-        });
-      } catch (whatsappError) {
-        console.error('updateExhibitor WhatsApp error:', whatsappError?.message || whatsappError);
-        whatsapp = {delivered: false};
-      }
-    }
-
     return res.status(200).json({
       success: true,
       message: 'Exhibitor updated.',
       data: toRow(exhibitor),
-      whatsappDelivered: whatsapp ? Boolean(whatsapp.delivered) : undefined,
     });
   } catch (error) {
     if (error?.code === 11000) {
