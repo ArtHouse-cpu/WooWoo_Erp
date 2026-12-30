@@ -60,7 +60,9 @@ import erpActivityRoutes from './routes/erpActivity.route.js';
 import {activityLogger, requestContext} from './middlewares/activityLogger.middleware.js';
 import driveRoutes from './routes/drive.route.js';
 import {reconcileCapturedCheckouts} from './controllers/exhibitor.controller.js';
-import itemsRoutes from './routes/items.route.js'
+import itemsRoutes from './routes/items.route.js';
+
+import { startActivityCleanup } from "./cron/activityCleanup.js";
 
 // import activityRoutes from './routes/activity.route.js';
 
@@ -225,6 +227,9 @@ app.use('/api/drive',driveRoutes);
 app.use('/api/items', itemsRoutes);
 // app.use('/api/recipe')
 
+
+//Cron Job for cleanup activities
+startActivityCleanup();
 app.get("/", (req, res) => {
   res.send("🚀 Server is live and running...");
 });

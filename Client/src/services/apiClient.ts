@@ -1133,7 +1133,22 @@ export const handleGetExhibitors = async (
 
 export const handleUpdateExhibitor = async (
   id: string,
-  payload: Partial<Pick<ExhibitorRecord, "status" | "paymentStatus" | "notes" | "name" | "city" | "category" | "prositeUrl">>,
+  payload: Partial<
+    Pick<
+      ExhibitorRecord,
+      | "status"
+      | "paymentStatus"
+      | "notes"
+      | "name"
+      | "phone"
+      | "alternativePhone"
+      | "dateOfBirth"
+      | "gender"
+      | "city"
+      | "category"
+      | "prositeUrl"
+    >
+  > & { portfolioUrl?: string },
 ): Promise<{ success: boolean; data: ExhibitorRecord; whatsappDelivered?: boolean }> => {
   const response = await axiosInstance.patch(`/api/exhibitor/${id}`, payload);
   return response.data;
@@ -1145,7 +1160,6 @@ export const handleDeleteExhibitor = async (
   const response = await axiosInstance.delete(`/api/exhibitor/${id}`);
   return response.data;
 };
-
 export const handleApproveExhibitor = async (
   id: string,
   payload: {

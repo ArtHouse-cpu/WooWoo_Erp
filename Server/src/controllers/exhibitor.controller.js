@@ -159,6 +159,19 @@ const parseExhibitor = (body, {partial = false} = {}) => {
 
   if (body.notes !== undefined) data.notes = clean(body.notes);
 
+  if (body.city !== undefined) data.city = clean(body.city);
+
+  if (body.dateOfBirth !== undefined) data.dateOfBirth = clean(body.dateOfBirth);
+
+  if (body.gender !== undefined) {
+    const gender = clean(body.gender);
+    if (!['Male', 'Female', 'Other', ''].includes(gender)) {
+      errors.push('Select a valid gender.');
+    } else {
+      data.gender = gender;
+    }
+  }
+
   if (body.exhibitionNumber !== undefined) {
     const exhibitionNumber = Number(body.exhibitionNumber);
     if (!Number.isFinite(exhibitionNumber) || exhibitionNumber < 1) {

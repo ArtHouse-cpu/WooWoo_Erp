@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Eye, RefreshCw, Trash2 } from "lucide-react";
+import { Eye, PenIcon, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "react-toastify";
 import {
   handleApproveExhibitor,
@@ -12,6 +12,9 @@ import { PERMISSIONS } from "@/constants/permissions";
 import { usePermission } from "@/hooks/usePermission";
 import { useAuthStore } from "@/store/authStore";
 import ExhibitorApproveModal from "./ExhibitorApproveModal";
+import ExhibitorEditModal, {
+  type ExhibitorEditPayload,
+} from "./ExhibitorEditModal";
 import { formatDateTime } from "../affiliate/components/affiliateShared";
 
 const STATUSES = ["pending", "selected", "rejected", "confirmed"] as const;
@@ -19,17 +22,6 @@ const STATUSES = ["pending", "selected", "rejected", "confirmed"] as const;
 const getErrorMessage = (error: unknown, fallback: string) => {
   const err = error as { response?: { data?: { message?: string } } };
   return err?.response?.data?.message || fallback;
-};
-
-const formatDate = (value?: string) => {
-  if (!value) return "—";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
 };
 
 export default function ExhibitorTable() {
@@ -40,6 +32,8 @@ export default function ExhibitorTable() {
   const [paymentStatus, setPaymentStatus] = useState("");
   const [approving, setApproving] = useState<ExhibitorRecord | null>(null);
   const [savingApproval, setSavingApproval] = useState(false);
+  const [editing, setEditing] = useState<ExhibitorRecord | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
   const { can } = usePermission();
   const canUpdate = can(PERMISSIONS.EXHIBITION_UPDATE);
   const canDelete = can(PERMISSIONS.EXHIBITION_DELETE);
@@ -173,6 +167,30 @@ export default function ExhibitorTable() {
       toast.error(getErrorMessage(error, "Could not delete exhibitor."));
     }
   };
+  const saveEdit = async (payload: ExhibitorEditPayload) => {
+    if (!editing) return;
+    setSavingEdit(true);
+    try {
+      const res = await handleUpdateExhibitor(editing._id, payload);
+      setRows((prev) =>
+        prev.map((row) => (row._id === editing._id ? res.data : row)),
+      );
+      setEditing(null);
+      if (res.whatsappDelivered === false) {
+        toast.error(
+          "Exhibitor updated, but the WhatsApp confirmation was not sent.",
+        );
+      } else if (res.whatsappDelivered) {
+        toast.success("Exhibitor updated and WhatsApp confirmation sent.");
+      } else {
+        toast.success("Exhibitor updated");
+      }
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Could not update exhibitor."));
+    } finally {
+      setSavingEdit(false);
+    }
+  };
 
   return (
     <div className="space-y-4 p-3 sm:p-4">
@@ -242,13 +260,14 @@ export default function ExhibitorTable() {
               <th className="px-3 py-3">Applied</th>
               <th className="px-3 py-3">Approve</th>
               <th className="px-3 py-3">Actions</th>
+              <th className="px-3 py-3">Edit</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
                 <td
-                  colSpan={9}
+                  colSpan={10}
                   className="px-3 py-8 text-center text-slate-500"
                 >
                   Loading exhibitors…
@@ -257,7 +276,7 @@ export default function ExhibitorTable() {
             ) : visible.length === 0 ? (
               <tr>
                 <td
-                  colSpan={9}
+                  colSpan={10}
                   className="px-3 py-8 text-center text-slate-500"
                 >
                   No exhibitor applications yet.
@@ -353,6 +372,18 @@ export default function ExhibitorTable() {
                       </button>
                     ) : null}
                   </td>
+                  <td className="px-3 py-3">
+                    {canUpdate ? (
+                      <button
+                        type="button"
+                        onClick={() => setEditing(row)}
+                        className="rounded-md p-1.5 text-blue-600 hover:bg-blue-50"
+                        aria-label={`Edit ${row.name}`}
+                      >
+                        <PenIcon size={16} />
+                      </button>
+                    ) : null}
+                  </td>
                 </tr>
               ))
             )}
@@ -369,6 +400,16 @@ export default function ExhibitorTable() {
           if (!savingApproval) setApproving(null);
         }}
         onApprove={(payload) => void approve(payload)}
+      />
+
+      <ExhibitorEditModal
+        exhibitor={editing}
+        canEdit={canUpdate}
+        saving={savingEdit}
+        onClose={() => {
+          if (!savingEdit) setEditing(null);
+        }}
+        onSave={(payload) => void saveEdit(payload)}
       />
     </div>
   );
