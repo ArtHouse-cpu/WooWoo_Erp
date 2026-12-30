@@ -596,6 +596,11 @@ export const MENU_PERMISSION_MAP: Record<string, Permission | Permission[]> = {
   "/inventory": PERMISSIONS.INVENTORY_READ,
   "/inventory-timeline": PERMISSIONS.INVENTORY_TIMELINE_READ,
   "/products": PERMISSIONS.PRODUCT_READ,
+  "/items-list": [
+    PERMISSIONS.INVENTORY_READ,
+    PERMISSIONS.INVENTORY_MANAGE,
+    PERMISSIONS.PRODUCT_READ,
+  ],
   "/create-new-product": PERMISSIONS.PRODUCT_CREATE,
   "/services": PERMISSIONS.SERVICE_READ,
   "/spaces": PERMISSIONS.SPACE_READ,

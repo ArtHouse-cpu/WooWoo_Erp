@@ -227,6 +227,7 @@ export default function RecipeIngredientsEditor({
                   updateRow(row.key, {
                     itemId: item.id,
                     itemName: item.name,
+                    unit: item.unit || row.unit,
                   });
                 }}
               />

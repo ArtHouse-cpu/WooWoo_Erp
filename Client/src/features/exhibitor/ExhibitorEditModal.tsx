@@ -3,7 +3,7 @@ import { X } from "lucide-react";
 import { closeIfConfirmed } from "@/utils/confirmClose";
 import type { ExhibitorRecord } from "@/services/apiClient";
 
-const CATEGORIES = ["Art", "Craft", "Fashion", "Accessories", "Food", "Games"] as const;
+const CATEGORIES = ["Art", "Craft", "Fashion", "Accessories", "Food", "Games","Lifestyle","Others"] as const;
 const GENDERS = ["Male", "Female", "Other"] as const;
 const STATUSES = ["pending", "selected", "rejected", "confirmed"] as const;
 const PROSITE_PATTERN =

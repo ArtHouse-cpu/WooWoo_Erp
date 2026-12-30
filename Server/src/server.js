@@ -223,7 +223,7 @@ app.use('/api/drive',driveRoutes);
 
 
 // Inventory item names used by food recipes
-// app.use('/api/Items', itemsRoutes);
+app.use('/api/Items', itemsRoutes);
 app.use('/api/items', itemsRoutes);
 // app.use('/api/recipe')
 

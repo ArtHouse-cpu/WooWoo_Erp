@@ -11,6 +11,8 @@ export const RECIPE_UNITS = [
   "Packet",
   "Bottle",
   "Box",
+  "Carton",
+  "Pack",
   "Cup",
   "Tablespoon (tbsp)",
   "Teaspoon (tsp)",

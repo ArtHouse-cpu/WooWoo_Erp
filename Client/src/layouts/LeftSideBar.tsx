@@ -17,6 +17,7 @@ import {
   Percent,
   Users,
   Package,
+  Boxes,
   ChevronLeft,
   ChevronRight,
   DollarSign,
@@ -259,6 +260,12 @@ const MENU_GROUPS: MenuGroup[] = [
         path: "/foods",
       },
       {
+        name: "items-list",
+        label: "Items List",
+        icon: Boxes,
+        path: "/items-list",
+      },
+      {
         name: "services",
         label: "Services",
         icon: FileText,
@@ -488,6 +495,28 @@ export default function LeftSideBar({
     if (currentPath === "/drive") {
       setActiveMenu("drive");
       setOpenMenu("drive");
+    }
+
+    const cataloguePaths = [
+      "/products",
+      "/spaces",
+      "/foods",
+      "/items-list",
+      "/services",
+      "/manage-plans",
+    ];
+    if (cataloguePaths.includes(currentPath)) {
+      setActiveMenu("catalogue");
+      setOpenMenu("catalogue");
+      const matched = [
+        { path: "/products", name: "products" },
+        { path: "/spaces", name: "spaces" },
+        { path: "/foods", name: "Foods" },
+        { path: "/items-list", name: "items-list" },
+        { path: "/services", name: "services" },
+        { path: "/manage-plans", name: "Manage Plans" },
+      ].find((entry) => entry.path === currentPath);
+      if (matched) setActiveSubmenu(matched.name);
     }
 
     if (currentPath.startsWith("/events")) {

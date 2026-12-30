@@ -3258,6 +3258,7 @@ export type FoodRecipeIngredient = {
 export type FoodRecipeItem = {
   id: string;
   name: string;
+  unit: string;
 };
 
 export type FoodPayload = {
@@ -3315,6 +3316,33 @@ export const handleDeleteFoodOffer = async (id: string) => {
   return response.data as { success: boolean; message?: string };
 };
 
+export type InventoryItemRecord = {
+  _id: string;
+  name: string;
+  unit: string;
+  category: string;
+  quantity: number;
+  price: number;
+  totalValue: number;
+  createdAt?: string;
+  updatedAt?: string;
+};
+
+export type InventoryItemPayload = {
+  name: string;
+  unit: string;
+  category: string;
+  quantity: number;
+  price: number;
+};
+
+export type InventoryItemsSummary = {
+  totalItems: number;
+  totalCategories: number;
+  totalStockQuantity: number;
+  totalInventoryValue: number;
+};
+
 export const handleGetInventoryItems = async (signal?: AbortSignal) => {
   const response = await axiosInstance.get("/api/items", { signal });
   const rows = Array.isArray(response.data?.data) ? response.data.data : [];
@@ -3322,13 +3350,73 @@ export const handleGetInventoryItems = async (signal?: AbortSignal) => {
     success: Boolean(response.data?.success),
     message: response.data?.message as string | undefined,
     items: rows
-      .map((row: { _id?: string; id?: string; name?: string }) => ({
+      .map((row: { _id?: string; id?: string; name?: string; unit?: string }) => ({
         id: String(row._id || row.id || ""),
         name: String(row.name || "").trim(),
+        unit: String(row.unit || "Piece (pcs)").trim() || "Piece (pcs)",
       }))
       .filter((row: FoodRecipeItem) => row.id && row.name)
       .sort((a: FoodRecipeItem, b: FoodRecipeItem) => a.name.localeCompare(b.name)),
   };
+};
+
+export const handleGetInventoryItemList = async (
+  params?: {
+    search?: string;
+    category?: string;
+    unit?: string;
+    page?: number;
+    limit?: number;
+    sortBy?: string;
+    sortOrder?: "asc" | "desc";
+  },
+  signal?: AbortSignal,
+) => {
+  const response = await axiosInstance.get("/api/items", {
+    params: {
+      search: params?.search?.trim() || undefined,
+      category: params?.category && params.category !== "All" ? params.category : undefined,
+      unit: params?.unit && params.unit !== "All" ? params.unit : undefined,
+      page: params?.page ?? 1,
+      limit: params?.limit ?? 10,
+      sortBy: params?.sortBy || "createdAt",
+      sortOrder: params?.sortOrder || "desc",
+    },
+    signal,
+  });
+  return response.data as {
+    success: boolean;
+    message?: string;
+    data: InventoryItemRecord[];
+    pagination: { page: number; limit: number; total: number; totalPages: number };
+    summary: InventoryItemsSummary;
+  };
+};
+
+export const handleCreateInventoryItem = async (payload: InventoryItemPayload) => {
+  const response = await axiosInstance.post("/api/items", payload);
+  return response.data as {
+    success: boolean;
+    message?: string;
+    data: InventoryItemRecord;
+  };
+};
+
+export const handleUpdateInventoryItem = async (
+  id: string,
+  payload: Partial<InventoryItemPayload>,
+) => {
+  const response = await axiosInstance.patch(`/api/items/${id}`, payload);
+  return response.data as {
+    success: boolean;
+    message?: string;
+    data: InventoryItemRecord;
+  };
+};
+
+export const handleDeleteInventoryItem = async (id: string) => {
+  const response = await axiosInstance.delete(`/api/items/${id}`);
+  return response.data as { success: boolean; message?: string };
 };
 
 export const handleGetFoods = async (

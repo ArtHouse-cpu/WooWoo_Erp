@@ -12,6 +12,7 @@ import {
   MembershipScreen,
   ProductScreen,
   ServiceScreen,
+  ItemsListScreen,
 } from "@/features/catalogue";
 import {
   ManagePlanScreen,
@@ -93,6 +94,7 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <HomeScreen /> },
           { path: "products", element: <ProductScreen /> },
+          { path: "items-list", element: <ItemsListScreen /> },
           { path: "services", element: <ServiceScreen /> },
           { path: "membership", element: <MembershipScreen /> },
           { path: "create-new-product", element: <CreateNewProductScreen /> },

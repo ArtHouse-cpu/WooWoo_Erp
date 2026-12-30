@@ -5,3 +5,4 @@ export { default as CreateNewProductScreen } from "./pages/CreateNewProductScree
 export { default as CreateNewMembershipScreen } from "./pages/CreateNewMembershipScreen";
 export { default as CreateFoodScreen } from "./pages/CreateFoodScreen";
 export { default as CreateSpacesScreen } from "./pages/CreateSpacesScreen";
+export { default as ItemsListScreen } from "./pages/ItemsListScreen";
