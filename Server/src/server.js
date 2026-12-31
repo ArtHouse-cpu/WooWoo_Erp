@@ -1,5 +1,6 @@
 import express from 'express';
 import cors from 'cors';
+import os from 'os';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import dotenv from 'dotenv';
@@ -234,17 +235,38 @@ app.get("/", (req, res) => {
   res.send("🚀 Server is live and running...");
 });
 
-// Warm the connection on boot. Requests still await connectDB() above.
-void connectDB().catch(() => {});
-app.use(customerErrorHandler);
+const getLocalIP = () => {
+  const interfaces = os.networkInterfaces();
 
+  for (const interfaceName of Object.keys(interfaces)) {
+    for (const network of interfaces[interfaceName] || []) {
+      if (network.family === "IPv4" && !network.internal) {
+        return network.address;
+      }
+    }
+  }
+
+  return "127.0.0.1";
+};
 app.listen(PORT, async () => {
-  console.log(`Server is running on port ${PORT}`);
+  const localIP = getLocalIP();
+
+  console.log("----------------------------------");
+  console.log("🚀 WooWoo ERP Backend Started");
+  console.log("----------------------------------");
+  console.log(`Local URL  : http://localhost:${PORT}`);
+  console.log(`Network URL: http://${localIP}:${PORT}`);
+  console.log("----------------------------------");
+
   await checkRedisConnection();
+
   void connectDB()
     .then(() => reconcileCapturedCheckouts())
     .catch(error => {
-      console.error('exhibitor payment reconcile error:', error?.message || error);
+      console.error(
+        "exhibitor payment reconcile error:",
+        error?.message || error
+      );
     });
 });
 
