@@ -18,6 +18,11 @@ import ExhibitorEditModal, {
 import { formatDateTime } from "../affiliate/components/affiliateShared";
 
 const STATUSES = ["pending", "selected", "rejected", "confirmed"] as const;
+const APPROVED_STATUSES = new Set(["selected", "confirmed"]);
+
+type ExhibitorTab = "all" | "applied" | "approved";
+
+const isApprovedStatus = (status: string) => APPROVED_STATUSES.has(status);
 
 const getErrorMessage = (error: unknown, fallback: string) => {
   const err = error as { response?: { data?: { message?: string } } };
@@ -28,6 +33,7 @@ export default function ExhibitorTable() {
   const [rows, setRows] = useState<ExhibitorRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [tab, setTab] = useState<ExhibitorTab>("all");
   const [status, setStatus] = useState("");
   const [paymentStatus, setPaymentStatus] = useState("");
   const [approving, setApproving] = useState<ExhibitorRecord | null>(null);
@@ -58,9 +64,20 @@ export default function ExhibitorTable() {
     return () => controller.abort();
   }, [load]);
 
+  const tabCounts = useMemo(
+    () => ({
+      all: rows.length,
+      applied: rows.filter((row) => !isApprovedStatus(row.status)).length,
+      approved: rows.filter((row) => isApprovedStatus(row.status)).length,
+    }),
+    [rows],
+  );
+
   const visible = useMemo(() => {
     const query = search.trim().toLowerCase();
     return rows.filter((row) => {
+      if (tab === "applied" && isApprovedStatus(row.status)) return false;
+      if (tab === "approved" && !isApprovedStatus(row.status)) return false;
       if (status && row.status !== status) return false;
       if (paymentStatus && row.paymentStatus !== paymentStatus) return false;
       if (!query) return true;
@@ -82,7 +99,7 @@ export default function ExhibitorTable() {
         .toLowerCase()
         .includes(query);
     });
-  }, [rows, search, status, paymentStatus]);
+  }, [rows, search, status, paymentStatus, tab]);
 
   const updateStatus = async (id: string, next: string) => {
     try {
@@ -200,6 +217,47 @@ export default function ExhibitorTable() {
         </button>
       </div>
 
+      <div
+        role="tablist"
+        aria-label="Filter exhibitors by application status"
+        className="inline-flex w-full max-w-xl rounded-lg border border-slate-200 bg-slate-50 p-0.5 sm:w-auto"
+      >
+        {(
+          [
+            { id: "all", label: "All" },
+            { id: "applied", label: "Applied" },
+            { id: "approved", label: "Approved" },
+          ] as const
+        ).map((item) => {
+          const active = tab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              id={`exhibitor-tab-${item.id}`}
+              aria-selected={active}
+              aria-controls="exhibitor-table-panel"
+              onClick={() => setTab(item.id)}
+              className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-2 text-sm font-semibold transition sm:flex-none ${
+                active
+                  ? "bg-white text-violet-700 shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              {item.label}
+              <span
+                className={`rounded-full px-1.5 text-xs font-semibold ${
+                  active ? "bg-violet-100 text-violet-700" : "bg-slate-200 text-slate-600"
+                }`}
+              >
+                {tabCounts[item.id]}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
       <div className="flex flex-wrap gap-2">
         <input
           value={search}
@@ -231,7 +289,12 @@ export default function ExhibitorTable() {
         </select>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <div
+        id="exhibitor-table-panel"
+        role="tabpanel"
+        aria-labelledby={`exhibitor-tab-${tab}`}
+        className="overflow-x-auto rounded-xl border border-slate-200 bg-white"
+      >
         <table className="min-w-full text-left text-sm">
           <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
             <tr>
@@ -263,7 +326,11 @@ export default function ExhibitorTable() {
                   colSpan={10}
                   className="px-3 py-8 text-center text-slate-500"
                 >
-                  No exhibitor applications yet.
+                  {tab === "approved"
+                    ? "No approved exhibitors yet."
+                    : tab === "applied"
+                      ? "No applied exhibitors in this view."
+                      : "No exhibitor applications yet."}
                 </td>
               </tr>
             ) : (
