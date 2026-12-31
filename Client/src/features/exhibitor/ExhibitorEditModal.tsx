@@ -5,7 +5,13 @@ import type { ExhibitorRecord } from "@/services/apiClient";
 
 const CATEGORIES = ["Art", "Craft", "Fashion", "Accessories", "Food", "Games","Lifestyle","Others"] as const;
 const GENDERS = ["Male", "Female", "Other"] as const;
-const STATUSES = ["pending", "selected", "rejected", "confirmed"] as const;
+const STATUSES = [
+  "pending",
+  "selected",
+  "rejected",
+  "confirmed",
+  "cancelled",
+] as const;
 const PROSITE_PATTERN =
   /^(?:https?:\/\/)?(?:www\.)?1atives\.com\/(?:pro|biz)\/[a-z0-9][a-z0-9_-]*\/?$/i;
 

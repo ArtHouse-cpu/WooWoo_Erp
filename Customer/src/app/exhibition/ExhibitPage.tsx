@@ -10,11 +10,13 @@ import {
   Clock3,
   ChevronDown,
   FilePenLine,
+  Armchair,
   Gamepad2,
   Gift,
   Laptop,
   MapPin,
   MessageCircle,
+  MoreHorizontal,
   Palette,
   Printer,
   Scissors,
@@ -56,6 +58,8 @@ const categories = [
   { label: "Community Creations", icon: Users },
   { label: "Games", icon: Gamepad2 },
   { label: "Supplies", icon: ShoppingBag },
+  { label: "Lifestyle", icon: Armchair },
+  { label: "Others", icon: MoreHorizontal },
 ];
 
 const inclusions = [
@@ -293,7 +297,7 @@ export default function ExhibitPage() {
               Exhibit Categories
             </h2>
           </div>
-          <div className="mt-2 grid grid-cols-6 gap-1.5">
+          <div className="mt-2 grid grid-cols-4 gap-1.5">
             {categories.map((item) => {
               const Icon = item.icon;
               return (

@@ -7,9 +7,17 @@ export const EXHIBITOR_CATEGORIES = [
   'Accessories',
   'Food',
   'Games',
+  'Lifestyle',
+  'Others',
 ];
 
-export const EXHIBITOR_STATUSES = ['pending', 'selected', 'rejected', 'confirmed'];
+export const EXHIBITOR_STATUSES = [
+  'pending',
+  'selected',
+  'rejected',
+  'confirmed',
+  'cancelled',
+];
 
 export const EXHIBITOR_PAYMENT_MODES = ['UPI', 'Cash', 'Card', 'Wallet'];
 

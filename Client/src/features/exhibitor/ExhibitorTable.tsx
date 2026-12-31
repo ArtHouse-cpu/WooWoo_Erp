@@ -17,12 +17,20 @@ import ExhibitorEditModal, {
 } from "./ExhibitorEditModal";
 import { formatDateTime } from "../affiliate/components/affiliateShared";
 
-const STATUSES = ["pending", "selected", "rejected", "confirmed"] as const;
+const STATUSES = [
+  "pending",
+  "selected",
+  "rejected",
+  "confirmed",
+  "cancelled",
+] as const;
 const APPROVED_STATUSES = new Set(["selected", "confirmed"]);
+const APPLIED_STATUSES = new Set(["pending", "rejected"]);
 
 type ExhibitorTab = "all" | "applied" | "approved";
 
 const isApprovedStatus = (status: string) => APPROVED_STATUSES.has(status);
+const isAppliedStatus = (status: string) => APPLIED_STATUSES.has(status);
 
 const getErrorMessage = (error: unknown, fallback: string) => {
   const err = error as { response?: { data?: { message?: string } } };
@@ -67,7 +75,7 @@ export default function ExhibitorTable() {
   const tabCounts = useMemo(
     () => ({
       all: rows.length,
-      applied: rows.filter((row) => !isApprovedStatus(row.status)).length,
+      applied: rows.filter((row) => isAppliedStatus(row.status)).length,
       approved: rows.filter((row) => isApprovedStatus(row.status)).length,
     }),
     [rows],
@@ -76,7 +84,7 @@ export default function ExhibitorTable() {
   const visible = useMemo(() => {
     const query = search.trim().toLowerCase();
     return rows.filter((row) => {
-      if (tab === "applied" && isApprovedStatus(row.status)) return false;
+      if (tab === "applied" && !isAppliedStatus(row.status)) return false;
       if (tab === "approved" && !isApprovedStatus(row.status)) return false;
       if (status && row.status !== status) return false;
       if (paymentStatus && row.paymentStatus !== paymentStatus) return false;

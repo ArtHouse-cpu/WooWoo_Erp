@@ -3,10 +3,12 @@ import {
   ArrowRight,
   Check,
   Crown,
+  Armchair,
   Gamepad2,
   Gem,
   Link2,
   Lock,
+  MoreHorizontal,
   Palette,
   Scissors,
   Shirt,
@@ -50,6 +52,8 @@ const CATEGORIES = [
   {label: 'Accessories', icon: Gem},
   {label: 'Food', icon: Utensils},
   {label: 'Games', icon: Gamepad2},
+  {label: 'Lifestyle', icon: Armchair},
+  {label: 'Others', icon: MoreHorizontal},
 ] as const;
 
 export default function ExhibitApplyModal({
