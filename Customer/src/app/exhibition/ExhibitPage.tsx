@@ -10,13 +10,11 @@ import {
   Clock3,
   ChevronDown,
   FilePenLine,
-  Armchair,
   Gamepad2,
   Gift,
   Laptop,
   MapPin,
   MessageCircle,
-  MoreHorizontal,
   Palette,
   Printer,
   Scissors,
@@ -35,7 +33,7 @@ import exhibitGroupStanding from "@/assets/exhibition/exhibit-group-standing.jpg
 import exhibitGroupSeated from "@/assets/exhibition/exhibit-group-seated.jpg";
 import exhibitGroupStanding2 from "@/assets/exhibition/exhibit-group-standing-2.jpg";
 import exhibitTeam2 from "@/assets/exhibition/exhibit-team-2.jpg";
-import ExhibitRegistrationClosedModal from "../../components/exhibition/ExhibitRegistrationClosedModal";
+import ExhibitApplyModal from "../../components/exhibition/ExhibitApplyModal";
 import ExhibitTermsModal from "../../components/exhibition/ExhibitTermsModal";
 
 const HELP_WHATSAPP_URL = `https://wa.me/918073988123?text=${encodeURIComponent(
@@ -58,8 +56,6 @@ const categories = [
   { label: "Community Creations", icon: Users },
   { label: "Games", icon: Gamepad2 },
   { label: "Supplies", icon: ShoppingBag },
-  { label: "Lifestyle", icon: Armchair },
-  { label: "Others", icon: MoreHorizontal },
 ];
 
 const inclusions = [
@@ -297,7 +293,7 @@ export default function ExhibitPage() {
               Exhibit Categories
             </h2>
           </div>
-          <div className="mt-2 grid grid-cols-4 gap-1.5">
+          <div className="mt-2 grid grid-cols-6 gap-1.5">
             {categories.map((item) => {
               const Icon = item.icon;
               return (
@@ -545,14 +541,14 @@ export default function ExhibitPage() {
                   <Clock3 size={12} strokeWidth={2.4} />
                 </span>
                 <p className="truncate text-[11px] font-extrabold leading-none text-[#3b0764]">
-                  Application closesed!{" "}
-                  {/* <span className="text-[#e11d48]">6 Hours</span> */}
+                  Application closes in{" "}
+                  <span className="text-[#e11d48]">6 Hours</span>
                 </p>
               </div>
               <div className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#e11d48] px-2.5 py-1.5 text-white">
                 <Store size={14} strokeWidth={2.2} />
                 <p className="text-[11px] font-extrabold leading-none">
-                  No <span className="text-[#facc15]">Stalls Left</span>
+                  Only <span className="text-[#facc15]">1 Stalls Left</span>
                 </p>
               </div>
             </div>
@@ -560,8 +556,7 @@ export default function ExhibitPage() {
         </div>
       )}
 
-      <ExhibitRegistrationClosedModal open={applyOpen} onClose={() => setApplyOpen(false)} />
-        {/* <ExhibitApplyModal open={applyOpen} onClose={() => setApplyOpen(false)} /> */}
+      <ExhibitApplyModal open={applyOpen} onClose={() => setApplyOpen(false)} />
       <ExhibitTermsModal open={termsOpen} onClose={() => setTermsOpen(false)} />
     </div>
   );

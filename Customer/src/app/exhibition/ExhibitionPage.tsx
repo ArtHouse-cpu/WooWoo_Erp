@@ -345,11 +345,8 @@ const Exhibition = () => {
             <Store className="h-6 w-6 shrink-0" strokeWidth={1.75} />
             <span className="min-w-0 flex-1 text-left leading-tight">
               <span className="block whitespace-nowrap text-[13px] font-extrabold sm:text-[15px]">Register Now</span>
-              {/* <span className="mt-0.5 block text-[10px] font-medium leading-tight text-white/85">
+              <span className="mt-0.5 block text-[10px] font-medium leading-tight text-white/85">
                 Only 10 Stalls 
-              </span> */}
-              <span className="mt-0.5 block text-[10px] font-medium leading-tight text-red-400">
-                Registration closed! 
               </span>
             </span>
             <ChevronRight className="h-4 w-4 shrink-0 transition group-hover:translate-x-0.5" />
