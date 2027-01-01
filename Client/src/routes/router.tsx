@@ -84,6 +84,8 @@ import {
 } from "@/features/events";
 
 
+const routerBasename = import.meta.env.BASE_URL.replace(/\/$/, "") || undefined;
+
 export const router = createBrowserRouter([
   {
     path: "/",
@@ -203,4 +205,4 @@ export const router = createBrowserRouter([
   },
   { path: "*", element: <NotfoundScreen /> },
   { path: "/g/:token", element: <PublicGiftCard /> },
-]);
+], routerBasename ? { basename: routerBasename } : undefined);

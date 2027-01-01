@@ -1010,7 +1010,7 @@ export type PublicGiftCard = {
 
 /** Public share page URL for a token, on whatever host the app is served from. */
 export const buildGiftCardShareUrl = (token: string) =>
-  `${window.location.origin}/g/${encodeURIComponent(token)}`;
+  `${window.location.origin}${import.meta.env.BASE_URL}g/${encodeURIComponent(token)}`;
 
 export const handleShareGiftCard = async (
   id: string,

@@ -56,6 +56,21 @@ export function isTokenExpired(token: string | null | undefined): boolean {
   return Date.now() >= exp - 5_000;
 }
 
+const appBase = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+function withAppBase(path: string) {
+  const normalized = path.startsWith("/") ? path : `/${path}`;
+  return `${appBase}${normalized}` || "/";
+}
+
+function isAuthPath(pathname: string) {
+  const localPath =
+    appBase && pathname.startsWith(appBase)
+      ? pathname.slice(appBase.length) || "/"
+      : pathname;
+  return ["/login", "/signup", "/otp"].some((p) => localPath.startsWith(p));
+}
+
 type ForceLogoutOptions = {
   reason?: "expired" | "unauthorized" | "manual";
   silent?: boolean;
@@ -70,7 +85,7 @@ export function forceLogout(options: ForceLogoutOptions = {}) {
   const {
     reason = "unauthorized",
     silent = false,
-    redirectTo = "/login",
+    redirectTo = withAppBase("/login"),
   } = options;
 
   if (logoutInFlight) return;
@@ -88,10 +103,7 @@ export function forceLogout(options: ForceLogoutOptions = {}) {
   }
 
   const alreadyOnAuthPage =
-    typeof window !== "undefined" &&
-    ["/login", "/signup", "/otp"].some((p) =>
-      window.location.pathname.startsWith(p),
-    );
+    typeof window !== "undefined" && isAuthPath(window.location.pathname);
 
   const finish = () => {
     if (!alreadyOnAuthPage && typeof window !== "undefined") {
