@@ -109,10 +109,10 @@ function toDateYmd(value: Date): string {
   return `${y}-${m}-${d}`;
 }
 
-/** Prefer invoiceDate only — same field as GET /subscriptions & dashboard membership. */
+/** Membership list follows activation time so a plan created today still shows today. */
 function subscriptionRowDateYmd(row: SubscriptionRow): string | null {
   const raw = row.raw as Record<string, unknown> | undefined;
-  const value = raw?.invoiceDate;
+  const value = raw?.createdAt ?? raw?.invoiceDate;
   if (!value) return null;
   const d = value instanceof Date ? value : new Date(String(value));
   if (!Number.isNaN(d.getTime())) return toDateYmd(d);
@@ -538,11 +538,9 @@ export default function SubscriptionScreen() {
     try {
       const [response, membershipRes] = await Promise.all([
         handleGetAllSubscriptions(
-          search.trim(),
+          "",
           signal,
           2000,
-          fromDate || undefined,
-          toDate || undefined,
         ),
         handleGetMemberships({ status: "All" }),
       ]);
@@ -664,9 +662,10 @@ export default function SubscriptionScreen() {
     const controller = new AbortController();
     void fetchSubscriptions(controller.signal);
     return () => controller.abort();
-    // Re-fetch when date range changes so API gets fromDate/toDate
+    // Load the full membership list; date and search filters run on the client
+    // so a phone search still finds a backdated activation.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchSubscriptions closes over search/filters
-  }, [fromDate, toDate]);
+  }, []);
 
   const filteredData = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -716,6 +715,7 @@ export default function SubscriptionScreen() {
       })();
 
       const dateOk = (() => {
+        if (term) return true;
         if (!fromDate && !toDate) return true;
         const ymd = subscriptionRowDateYmd(row);
         if (!ymd) return false;
@@ -1286,15 +1286,15 @@ export default function SubscriptionScreen() {
     if (mobileSort === "date_desc") {
       return sorted.sort(
         (a, b) =>
-          new Date(String(b.raw?.invoiceDate || b.raw?.createdAt || 0)).getTime() -
-          new Date(String(a.raw?.invoiceDate || a.raw?.createdAt || 0)).getTime(),
+          new Date(String(b.raw?.createdAt || b.raw?.invoiceDate || 0)).getTime() -
+          new Date(String(a.raw?.createdAt || a.raw?.invoiceDate || 0)).getTime(),
       );
     }
     if (mobileSort === "date_asc") {
       return sorted.sort(
         (a, b) =>
-          new Date(String(a.raw?.invoiceDate || a.raw?.createdAt || 0)).getTime() -
-          new Date(String(b.raw?.invoiceDate || b.raw?.createdAt || 0)).getTime(),
+          new Date(String(a.raw?.createdAt || a.raw?.invoiceDate || 0)).getTime() -
+          new Date(String(b.raw?.createdAt || b.raw?.invoiceDate || 0)).getTime(),
       );
     }
     return sorted;

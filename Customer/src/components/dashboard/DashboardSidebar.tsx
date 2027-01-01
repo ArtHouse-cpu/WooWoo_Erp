@@ -24,6 +24,7 @@ export function DashboardSidebar({mode = 'fixed', open = true, onClose, onProgra
   // Check if customer is already a Premium or Elite member across all possible fields and plans
   const isPremiumOrElite = (() => {
     if (!customer) return false;
+    if (customer.membershipExpired) return false;
 
     const valuesToCheck: any[] = [
       customer.membershipType,

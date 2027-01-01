@@ -21,7 +21,10 @@ const MembershipContext = createContext<MembershipContextValue>({
 
 export function MembershipProvider({children}: {children: ReactNode}) {
   const customer = useAuthStore(state => state.customer);
-  const rawType = String(
+  const membershipExpired = Boolean(customer?.membershipExpired);
+  const rawType = membershipExpired
+    ? 'none'
+    : String(
     customer?.membershipType ||
       (customer as any)?.membership ||
       (customer as any)?.membershipName ||

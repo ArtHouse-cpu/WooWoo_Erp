@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import Customer from '../models/customer.model.js';
+import Membership from '../models/membership.model.js';
 import Wallet from '../models/wallet.model.js';
 import Invoice from '../models/invoice.model.js';
 import SpaceBooking from '../models/spaceBooking.model.js';
@@ -66,6 +67,25 @@ const validMemberships = [
   'general',
   'elite',
 ];
+
+const normalizeMembershipType = value =>
+  String(value ?? '')
+    .trim()
+    .toLowerCase() || 'none';
+
+/** Accept legacy types and any plan id or display name from Manage Plans, including Team and Lifetime. */
+const resolveMembershipType = async value => {
+  const membership = normalizeMembershipType(value);
+  if (validMemberships.includes(membership)) return membership;
+  const exact = membership.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const matcher = new RegExp(`^${exact}$`, 'i');
+  const plan = await Membership.findOne({
+    $or: [{planId: matcher}, {displayName: matcher}],
+  })
+    .select('planId')
+    .lean();
+  return plan ? String(plan.planId).trim().toLowerCase() : null;
+};
 
 const validGenders = ['male', 'female', 'other'];
 const optionalGenderValues = new Set([
@@ -228,8 +248,8 @@ const createCustomer = async (req, res) => {
       });
     }
 
-    const membership = (membershipType || 'none').toLowerCase()||'none';
-    if (!validMemberships.includes(membership)) {
+    const membership = await resolveMembershipType(membershipType);
+    if (!membership) {
       return res.status(400).json({
         success: false,
         message: 'Invalid membership type.',
@@ -805,8 +825,8 @@ const editCustomer = async (req, res) => {
     if (b.country !== undefined) update.country = String(b.country ?? '').trim();
 
     if (b.membershipType !== undefined) {
-      const membership = String(b.membershipType).toLowerCase();
-      if (!validMemberships.includes(membership)) {
+      const membership = await resolveMembershipType(b.membershipType);
+      if (!membership) {
         return res.status(400).json({success: false, message: 'Invalid membership type.'});
       }
       update.membershipType = membership;

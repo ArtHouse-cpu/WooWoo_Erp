@@ -886,7 +886,6 @@ export const approveExhibitor = async (req, res) => {
       }
     }
 
-    const previousStatus = exhibitor.status;
     exhibitor.approvalPaymentMode = paymentMode;
     exhibitor.approvalInvoiceNumber = invoiceNumber;
     exhibitor.approvalAmount = amount;
@@ -899,11 +898,8 @@ export const approveExhibitor = async (req, res) => {
     }
     await exhibitor.save();
 
-    const becameApproved =
-      APPROVED_STATUSES.has(exhibitor.status) &&
-      !APPROVED_STATUSES.has(previousStatus);
     let whatsapp = null;
-    if (becameApproved && exhibitor.phone) {
+    if (exhibitor.phone) {
       try {
         whatsapp = await sendExhibitorWhatsApp({
           to: exhibitor.phone,

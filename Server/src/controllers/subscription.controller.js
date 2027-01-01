@@ -21,7 +21,11 @@ import {
 } from './wallet.controller.js';
 import Invoice from '../models/invoice.model.js';
 import WhatsAppReminderLog from '../models/whatsappReminderLog.model.js';
-import {syncCustomerMembership, subscriptionGrantsMembership} from '../services/membershipEligibility.service.js';
+import {
+  isCustomerMembershipExpired,
+  syncCustomerMembership,
+  subscriptionGrantsMembership,
+} from '../services/membershipEligibility.service.js';
 
 /** Credit fixed plan wallet cashback when membership is purchased (idempotent). */
 export const creditPlanPurchaseCashback = async ({
@@ -120,16 +124,25 @@ const resolveMembershipPriority = async ({
  * Junior membership priority does not restrict upgrades (treated as 0).
  */
 const getCustomerUpgradePriority = async customerPhone => {
+  const digits = String(customerPhone || '').replace(/\D/g, '');
+  const ten = digits.length >= 10 ? digits.slice(-10) : '';
+  const variants = ten
+    ? [...new Set([String(customerPhone || '').trim(), ten, `+91${ten}`, `91${ten}`, `0${ten}`])]
+    : [String(customerPhone || '').trim()].filter(Boolean);
+
+  await syncCustomerMembership(ten || customerPhone, {clearIfNoLive: false});
+
   const customer = await Customer.findOne({
-    mobile: String(customerPhone || '').trim(),
+    mobile: {$in: variants},
     isDeleted: {$ne: true},
   })
-    .select('priority membershipType membershipPlanId')
+    .select('priority membershipType membershipPlanId mobile membershipPurchase')
     .lean();
 
   if (!customer) return 0;
+  if (await isCustomerMembershipExpired(customer)) return 0;
   const type = String(customer.membershipType || '').trim().toLowerCase();
-  // A cleared membership can still have an old priority or plan id. That is not a current plan.
+  // A cleared, expired, or deleted membership must not block buying another plan.
   if (!type || type === 'none' || type === 'guest' || type === 'new') return 0;
   if (isJuniorMembership(type)) return 0;
 

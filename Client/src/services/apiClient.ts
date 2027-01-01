@@ -1435,6 +1435,7 @@ export const handleGetAllSubscriptions = async (
   pageSize = 2000,
   fromDate?: string,
   toDate?: string,
+  dateField?: "invoiceDate" | "createdAt",
 ) => {
   const size = Math.min(Math.max(Number(pageSize) || 2000, 1), 10000);
   const all: any[] = [];
@@ -1449,6 +1450,7 @@ export const handleGetAllSubscriptions = async (
       page,
       fromDate,
       toDate,
+      dateField,
     );
     const batch = Array.isArray(data?.subscriptions) ? data.subscriptions : [];
     total = Number.isFinite(Number(data?.total))

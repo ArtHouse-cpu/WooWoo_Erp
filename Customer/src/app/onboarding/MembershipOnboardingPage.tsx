@@ -51,6 +51,7 @@ function ownsMembershipPlan(
   planOrPlanId: any,
 ) {
   if (!customerOrType || !planOrPlanId) return false;
+  if (typeof customerOrType === "object" && customerOrType.membershipExpired) return false;
 
   const currentType = typeof customerOrType === 'string'
     ? customerOrType.trim().toLowerCase()

@@ -209,21 +209,16 @@ export const syncCustomerMembership = async (phone, {clearIfNoLive = false} = {}
 
   const hasDeadSub = subs.some(sub => !subscriptionGrantsMembership(sub));
   let cleared = false;
+  const plans = !chosen ? await loadPlans(customers.filter(hasMembership)) : {byId: [], byPlan: []};
+  const hasLivePurchase = customers.some(customer => {
+    if (!hasMembership(customer) || !customer?.membershipPurchase?.purchasedAt) return false;
+    return !verdictFromPurchase(customer, planFor(customer, plans)).expired;
+  });
 
-  if (!chosen && !clearIfNoLive && !hasDeadSub) {
-    for (const customer of customers) {
-      if (!hasMembership(customer)) continue;
-      const plans = await loadPlans([customer]);
-      if (!verdictFromPurchase(customer, planFor(customer, plans)).expired) continue;
-      await Customer.updateOne(
-        {_id: customer._id},
-        {$set: {membershipType: 'none', membershipPlanId: null, priority: 0}},
-      );
-      cleared = true;
-    }
-    return cleared
-      ? {membershipType: 'none', membershipPlanId: null, priority: 0, cleared: true}
-      : null;
+  // No live subscription: keep the membership only while a portal purchase is still in date.
+  // A deleted or expired subscription must not keep blocking a new purchase.
+  if (!chosen && !clearIfNoLive && !hasDeadSub && hasLivePurchase) {
+    return null;
   }
 
   if (!chosen) {

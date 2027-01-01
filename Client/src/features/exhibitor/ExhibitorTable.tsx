@@ -161,9 +161,9 @@ export default function ExhibitorTable() {
       );
       setApproving(null);
       if (res.whatsappDelivered === false) {
-        toast.error("Approved, but the WhatsApp confirmation was not sent.");
+        toast.error("Saved, but the WhatsApp confirmation was not sent.");
       } else if (res.whatsappDelivered) {
-        toast.success("Approved and WhatsApp confirmation sent.");
+        toast.success("Saved and WhatsApp confirmation sent.");
       } else {
         toast.success("Exhibitor approved");
       }
